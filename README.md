@@ -1,0 +1,33 @@
+# Mis gastos
+
+App de Android para llevar el control de gastos, ingresos, presupuestos y pagos fijos. Los datos se guardan solo en el teléfono: la app no tiene permiso de internet.
+
+Hecha con Kotlin, Jetpack Compose y Room. Funciona en Android 8 o superior.
+
+## Organización
+
+- `app/src/main/java/com/ericksv/gastos/data`: base de datos, repositorio y copia de seguridad.
+- `app/src/main/java/com/ericksv/gastos/domain`: cálculos de dinero, presupuestos y gastos fijos.
+- `app/src/main/java/com/ericksv/gastos/ui`: pantallas.
+
+El dinero se guarda en centavos, como número entero.
+
+## Comandos
+
+```sh
+./gradlew testDebugUnitTest lintDebug   # pruebas y revisión
+./gradlew connectedDebugAndroidTest     # pruebas de la base de datos, con emulador encendido
+./gradlew assembleRelease               # app/build/outputs/apk/release/app-release.apk
+```
+
+La versión de pruebas (`com.ericksv.gastos.debug`) se instala aparte y no toca los datos de la app real.
+
+## Firma
+
+La clave y su contraseña están fuera del repositorio, en `~/.android-keys/`. Guarda una copia en un lugar seguro: sin esa clave no se puede actualizar la app sin desinstalarla, y al desinstalarla se borran los datos.
+
+Para publicar una actualización, sube `versionCode` en `app/build.gradle.kts`.
+
+## Cambios en la base de datos
+
+Si cambias `Entities.kt`, aumenta la versión en `Database.kt` y agrega una migración. Los esquemas de cada versión quedan en `app/schemas/` y deben incluirse en git.

@@ -1,0 +1,16 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+.idea/
+*.iml
+.DS_Store
+captures/
+# Claves y contraseñas: nunca en el repositorio
+*.jks
+*.keystore
+*.p12
+keystore.properties
+signing.properties
+# Copias de seguridad exportadas (datos personales)
+gastos-copia-*.json
