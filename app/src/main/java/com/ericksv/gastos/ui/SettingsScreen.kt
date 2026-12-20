@@ -39,7 +39,7 @@ import java.time.LocalDate
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
+fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimits: () -> Unit) {
     val resolver = LocalContext.current.contentResolver
     val pending by vm.pendingRestore.collectAsStateWithLifecycle()
     // -1: cerrado, 0: nueva, otro: id que se edita
@@ -64,6 +64,8 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                     Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                SectionTitle("Presupuestos")
+                SettingRow("Límites mensuales", onLimits)
                 SectionTitle("Copia de seguridad")
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(

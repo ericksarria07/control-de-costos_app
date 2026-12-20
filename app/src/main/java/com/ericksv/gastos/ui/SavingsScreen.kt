@@ -68,7 +68,7 @@ fun SavingsScreen(state: UiState, vm: AppViewModel) {
     if (!state.loaded) return
     // -1: cerrado, 0: nuevo ahorro, -2: nuevo retiro, otro: id que se edita
     var editing by rememberSaveable { mutableStateOf(-1L) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBarSpace.current)) {
         item { TotalCard(state) }
         item { MonthSwitcher(state.month, vm::moveMonth, Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp)) }
         item {

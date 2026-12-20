@@ -37,11 +37,13 @@ import java.time.LocalDate
 import kotlin.math.abs
 
 @Composable
-fun HomeScreen(state: UiState, onMove: (Long) -> Unit, onOpen: (Long) -> Unit, onSettings: () -> Unit) {
+fun HomeScreen(
+    state: UiState, onMove: (Long) -> Unit, onOpen: (Long) -> Unit, onSettings: () -> Unit, onLimits: () -> Unit,
+) {
     if (!state.loaded) return
     val budgets = state.categories.filter { !it.archived && it.budgetCents != null }
     val days = state.movements.groupBy { it.date }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBarSpace.current)) {
         item {
             MonthSwitcher(state.month, onMove, Modifier.padding(start = 20.dp, end = 8.dp)) {
                 IconButton(onSettings) { Icon(Icons.Default.Settings, "Ajustes") }
@@ -53,14 +55,15 @@ fun HomeScreen(state: UiState, onMove: (Long) -> Unit, onOpen: (Long) -> Unit, o
             items(budgets, key = { "p${it.id}" }) {
                 BudgetBar(
                     it.name, state.spentByCategory[it.id] ?: 0, it.budgetCents ?: 0, state::money,
-                    Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
+                    Modifier.clickable(onClickLabel = "Cambiar límite", onClick = onLimits)
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
                 )
             }
         }
         if (days.isEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 20.dp)) {
-                    EmptyNote("Nada anotado este mes", "Toca Anotar para registrar un gasto o un ingreso.")
+                    EmptyNote("Nada anotado este mes", "Toca + para registrar un gasto o un ingreso.")
                 }
             }
         }
