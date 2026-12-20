@@ -1,6 +1,7 @@
 package com.ericksv.gastos.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Delete
@@ -46,6 +47,17 @@ interface GastosDao {
     @Query("SELECT * FROM movements ORDER BY id") suspend fun allMovements(): List<Movement>
     @Query("SELECT * FROM recurring ORDER BY id") suspend fun allRecurring(): List<Recurring>
 
+    @Query("SELECT * FROM rates WHERE date = :date") suspend fun rate(date: String): Rate?
+
+    /** La del día; si falta, la anterior más cercana, y si no hay, la siguiente. */
+    @Query("SELECT * FROM rates ORDER BY date > :date, ABS(julianday(date) - julianday(:date)) LIMIT 1")
+    suspend fun nearestRate(date: String): Rate?
+
+    @Query("SELECT * FROM rates ORDER BY date > :date, ABS(julianday(date) - julianday(:date)) LIMIT 1")
+    fun nearestRateFlow(date: String): Flow<Rate?>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertRates(items: List<Rate>)
+
     @Insert suspend fun insert(item: Category): Long
     @Insert suspend fun insert(item: Movement): Long
     @Insert suspend fun insert(item: Recurring): Long
@@ -70,7 +82,11 @@ interface GastosDao {
     @Query("DELETE FROM categories") suspend fun clearCategories()
 }
 
-@Database(entities = [Category::class, Movement::class, Recurring::class], version = 1)
+@Database(
+    entities = [Category::class, Movement::class, Recurring::class, Rate::class],
+    version = 2,
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
+)
 abstract class GastosDatabase : RoomDatabase() {
     abstract fun dao(): GastosDao
 

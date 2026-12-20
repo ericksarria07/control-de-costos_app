@@ -10,11 +10,15 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -89,8 +93,8 @@ fun BudgetBar(name: String, spent: Long, limit: Long, money: (Long) -> String, m
 
 @Composable
 fun AmountField(
-    text: String, onChange: (String) -> Unit, currency: String, label: String,
-    modifier: Modifier = Modifier, showError: Boolean = false, emptyHint: String = "Escribe un monto mayor que cero",
+    text: String, onChange: (String) -> Unit, label: String,
+    modifier: Modifier = Modifier, usd: Boolean = false, showError: Boolean = false,
 ) {
     val cents = Money.parse(text)
     val invalid = text.isNotBlank() && (cents == null || cents == 0L)
@@ -99,10 +103,23 @@ fun AmountField(
         isError = invalid && text != "0" || showError && (cents ?: 0) <= 0,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         supportingText = {
-            Text(if (cents != null && cents > 0) Money.format(cents, currency) else emptyHint)
+            Text(if (cents != null && cents > 0) Money.format(cents, usd) else "Escribe un monto mayor que cero")
         },
         textStyle = MaterialTheme.typography.headlineSmall,
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CurrencyToggle(usd: Boolean, onChange: (Boolean) -> Unit) {
+    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+        listOf("Córdobas" to false, "Dólares" to true).forEachIndexed { index, (label, value) ->
+            SegmentedButton(
+                selected = usd == value, onClick = { if (usd != value) onChange(value) },
+                shape = SegmentedButtonDefaults.itemShape(index, 2),
+            ) { Text(label, maxLines = 1) }
+        }
+    }
 }
 
 @Composable

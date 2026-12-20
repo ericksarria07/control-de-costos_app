@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <!-- El servidor del Banco Central no envía el certificado intermedio correcto y Android
+         no lo busca por su cuenta. Se agrega el oficial de DigiCert, solo para este sitio. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">bcn.gob.ni</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/digicert_g2_intermedio" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

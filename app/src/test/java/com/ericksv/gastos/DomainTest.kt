@@ -7,6 +7,7 @@ import com.ericksv.gastos.data.InvalidBackupException
 import com.ericksv.gastos.data.Movement
 import com.ericksv.gastos.domain.BudgetLevel
 import com.ericksv.gastos.domain.Budgets
+import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
 import com.ericksv.gastos.domain.Recurrence
 import org.junit.Assert.assertEquals
@@ -15,7 +16,6 @@ import org.junit.Assert.assertThrows
 import org.junit.Test
 import java.time.LocalDate
 import java.time.YearMonth
-import java.util.Locale
 
 class DomainTest {
     @Test fun `interpreta montos con punto, coma y miles`() {
@@ -33,11 +33,45 @@ class DomainTest {
     }
 
     @Test fun `el texto de edicion vuelve al mismo monto`() {
-        for (locale in listOf(Locale.US, Locale.forLanguageTag("es-ES"), Locale.forLanguageTag("es-MX"))) {
-            for (cents in listOf(1L, 10L, 99L, 100L, 123456L, 100000L, Money.MAX_CENTS)) {
-                assertEquals(cents, Money.parse(Money.toInput(cents, locale)))
-            }
+        for (cents in listOf(1L, 10L, 99L, 100L, 123456L, 100000L, Money.MAX_CENTS)) {
+            assertEquals(cents, Money.parse(Money.toInput(cents)))
         }
+        for (rate in listOf(1L, 366243L, 365000L, 360000L, Exchange.MAX_RATE)) {
+            assertEquals(rate, Exchange.parse(Exchange.toInput(rate)))
+        }
+    }
+
+    @Test fun `formato de cordobas y dolares`() {
+        assertEquals("C$1,234.50", Money.format(123450))
+        assertEquals("US$20", Money.format(2000, usd = true))
+        assertEquals("−C$0.05", Money.format(-5))
+        assertEquals("C$36.6243", Exchange.format(366243))
+        assertEquals("C$36.50", Exchange.format(365000))
+    }
+
+    @Test fun `convierte dolares redondeando al centavo`() {
+        assertEquals(73249L, Exchange.toCordobas(2000, 366243))
+        assertEquals(73000L, Exchange.toCordobas(2000, 365000))
+        assertEquals(37L, Exchange.toCordobas(1, 366243))
+        assertNull(Exchange.toCordobas(Money.MAX_CENTS, 366243))
+        assertNull(Exchange.toCordobas(1, 1))
+    }
+
+    @Test fun `valida la tasa escrita`() {
+        assertEquals(366243L, Exchange.parse("36.6243"))
+        assertEquals(366200L, Exchange.parse(" 36,62 "))
+        listOf("", "0", "0.0000", "abc", "-36", "36.", "36.62431", "1,036.5", "1001").forEach { assertNull(it, Exchange.parse(it)) }
+    }
+
+    @Test fun `lee la respuesta del Banco Central`() {
+        fun day(date: String, value: String) = "<Tc><Fecha>$date</Fecha><Valor>$value</Valor><Ano>2026</Ano></Tc>"
+        val month = YearMonth.of(2026, 12)
+        assertEquals(
+            mapOf("2026-12-01" to 366243L, "2026-12-31" to 366250L),
+            Exchange.parseMonth(day("2026-12-01", "36.6243") + day("2026-12-31", "36.6250"), month),
+        )
+        val bad = day("2026-11-30", "36.6") + day("2026-12-32", "36.6") + day("2026-12-02", "0") + day("2026-12-03", "x")
+        listOf("", "<html>Error</html>", bad).forEach { assertEquals(emptyMap<String, Long>(), Exchange.parseMonth(it, month)) }
     }
 
     @Test fun `niveles de presupuesto`() {
@@ -62,19 +96,33 @@ class DomainTest {
     }
 
     private val good = Backup(
-        BackupFormat.APP, BackupFormat.VERSION, "MXN",
+        BackupFormat.APP, BackupFormat.VERSION, "NIO",
         listOf(Category(1, "Comida", false, 5000), Category(2, "Sueldo", true)),
-        listOf(Movement(1, 100, false, 1, "2026-12-19", "pan")), emptyList(),
+        listOf(
+            Movement(1, 100, false, 1, "2026-12-19", "pan"),
+            Movement(2, 73249, false, 1, "2026-12-19", usdCents = 2000, rate = 366243),
+        ), emptyList(),
     )
 
     @Test fun `la copia conserva los datos`() = assertEquals(good, BackupFormat.decode(BackupFormat.encode(good)))
+
+    @Test fun `lee copias de la version 1 como cordobas`() {
+        val old = """{"app":"com.ericksv.gastos","version":1,"currency":"USD","categories":[
+            {"id":1,"name":"Comida","isIncome":false,"budgetCents":5000,"archived":false},
+            {"id":2,"name":"Sueldo","isIncome":true,"budgetCents":null,"archived":false}],
+            "movements":[{"id":1,"amountCents":100,"isIncome":false,"categoryId":1,"date":"2026-12-19",
+            "note":"pan","recurringId":null,"recurringMonth":null}],"recurring":[]}"""
+        assertEquals(good.copy(movements = good.movements.take(1)), BackupFormat.decode(old))
+    }
 
     @Test fun `rechaza copias danadas`() {
         val bad = listOf(
             "hola", "{}",
             BackupFormat.encode(good.copy(app = "otra")),
             BackupFormat.encode(good.copy(version = 99)),
-            BackupFormat.encode(good.copy(currency = "???")),
+            BackupFormat.encode(good.copy(currency = "USD")),
+            BackupFormat.encode(good.copy(movements = listOf(good.movements[1].copy(rate = null)))),
+            BackupFormat.encode(good.copy(movements = listOf(good.movements[1].copy(amountCents = 1)))),
             BackupFormat.encode(good.copy(categories = emptyList())),
             BackupFormat.encode(good.copy(movements = listOf(good.movements[0].copy(categoryId = 9)))),
             BackupFormat.encode(good.copy(movements = listOf(good.movements[0].copy(amountCents = -1)))),

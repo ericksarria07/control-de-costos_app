@@ -1,12 +1,12 @@
 package com.ericksv.gastos
 
-import android.content.Context
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ericksv.gastos.data.BackupFormat
 import com.ericksv.gastos.data.Category
 import com.ericksv.gastos.data.GastosDatabase
 import com.ericksv.gastos.data.Movement
+import com.ericksv.gastos.data.Rate
 import com.ericksv.gastos.data.Recurring
 import com.ericksv.gastos.data.Repository
 import com.ericksv.gastos.domain.BudgetLevel
@@ -20,6 +20,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.IOException
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -27,13 +28,19 @@ import java.time.YearMonth
 class RepositoryTest {
     private lateinit var db: GastosDatabase
     private lateinit var repo: Repository
+    private var online = true
+    private var requests = 0
     private val today = LocalDate.of(2026, 12, 19)
     private val december = YearMonth.of(2026, 12)
 
     @Before fun open() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         db = GastosDatabase.inMemory(context)
-        repo = Repository(db, context.getSharedPreferences("prueba", Context.MODE_PRIVATE))
+        repo = Repository(db) { month ->
+            requests++
+            if (!online) throw IOException("sin conexión")
+            (1..month.lengthOfMonth()).map { Rate(month.atDay(it).toString(), 366243) }
+        }
     }
 
     @After fun close() = db.close()
@@ -89,14 +96,34 @@ class RepositoryTest {
 
     @Test fun exportarYRestaurarDejaTodoIgual() = runBlocking {
         val c = expenseCategory().id
-        repo.setCurrency("MXN")
         repo.saveRecurring(Recurring(name = "Renta", amountCents = 500, categoryId = c, day = 31, firstMonth = "2026-10"), today)
         repo.saveMovement(Movement(amountCents = 1999, isIncome = false, categoryId = c, date = "2026-12-05", note = "ñ €"))
+        repo.saveRecurring(Recurring(name = "Streaming", amountCents = 1000, categoryId = c, day = 2, firstMonth = "2026-12", inUsd = true), today)
         val copy = repo.exportBackup()
         repo.movements(december).first().forEach { repo.deleteMovement(it) }
-        repo.setCurrency("USD")
         repo.restore(BackupFormat.decode(copy))
         assertEquals(copy, repo.exportBackup())
-        assertEquals("MXN", repo.currency.value)
+    }
+
+    @Test fun laTasaSeConsultaUnaVezPorMesYSirveSinConexion() = runBlocking {
+        assertEquals("2026-12-19", repo.officialRate(today)?.date)
+        repo.officialRate(LocalDate.of(2026, 12, 3))
+        assertEquals(1, requests)
+        online = false
+        assertEquals("2026-12-31", repo.officialRate(LocalDate.of(2027, 1, 5))?.date)
+        assertEquals("2026-12-01", repo.officialRate(LocalDate.of(2026, 11, 5))?.date)
+    }
+
+    @Test fun gastoFijoEnDolaresEsperaLaTasa() = runBlocking {
+        val c = expenseCategory().id
+        online = false
+        repo.saveRecurring(Recurring(name = "Renta", amountCents = 2000, categoryId = c, day = 1, firstMonth = "2026-12", inUsd = true), today)
+        repo.saveRecurring(Recurring(name = "Agua", amountCents = 500, categoryId = c, day = 1, firstMonth = "2026-12"), today)
+        assertEquals(listOf("Agua"), repo.movements(december).first().map { it.note })
+        online = true
+        assertEquals(1, repo.generateRecurring(today))
+        assertEquals(0, repo.generateRecurring(today))
+        val rent = repo.movements(december).first().single { it.note == "Renta" }
+        assertEquals(listOf(73249L, 2000L, 366243L), listOf(rent.amountCents, rent.usdCents, rent.rate))
     }
 }

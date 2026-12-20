@@ -1,0 +1,38 @@
+package com.ericksv.gastos
+
+import androidx.room.testing.MigrationTestHelper
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.ericksv.gastos.data.GastosDatabase
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class MigrationTest {
+    @get:Rule
+    val helper = MigrationTestHelper(InstrumentationRegistry.getInstrumentation(), GastosDatabase::class.java)
+
+    @Test fun actualizarConservaLosDatos() {
+        helper.createDatabase("migracion", 1).use { db ->
+            db.execSQL("INSERT INTO categories (id, name, isIncome, archived) VALUES (1, 'Comida', 0, 0)")
+            db.execSQL("INSERT INTO recurring (id, name, amountCents, categoryId, day, firstMonth, active) VALUES (1, 'Renta', 500, 1, 1, '2026-12', 1)")
+            db.execSQL("INSERT INTO movements (id, amountCents, isIncome, categoryId, date, note, recurringId, recurringMonth) VALUES (1, 1250, 0, 1, '2026-12-19', 'pan', 1, '2026-12')")
+        }
+        helper.runMigrationsAndValidate("migracion", 2, true).use { db ->
+            db.query("SELECT amountCents, note, recurringId, usdCents, rate FROM movements").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(1250L, it.getLong(0))
+                assertEquals("pan", it.getString(1))
+                assertEquals(1L, it.getLong(2))
+                assertTrue(it.isNull(3) && it.isNull(4))
+            }
+            db.query("SELECT amountCents, inUsd FROM recurring").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(listOf(500L, 0L), listOf(it.getLong(0), it.getLong(1)))
+            }
+        }
+    }
+}

@@ -59,7 +59,7 @@ fun BudgetsScreen(state: UiState, onMove: (Long) -> Unit, onSet: (Category, Long
         AlertDialog(
             onDismissRequest = { editing = 0 },
             title = { Text("Límite de ${item.name}") },
-            text = { AmountField(text, { text = it }, state.currency, "Límite mensual") },
+            text = { AmountField(text, { text = it }, "Límite mensual en córdobas") },
             confirmButton = {
                 TextButton({ onSet(item, cents); editing = 0 }, enabled = cents > 0) { Text("Guardar") }
             },
