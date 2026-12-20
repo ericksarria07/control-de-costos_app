@@ -7,6 +7,7 @@ import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
 import com.ericksv.gastos.domain.Recurrence
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
@@ -45,11 +46,34 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
     fun movements(month: YearMonth): Flow<List<Movement>> =
         dao.movements(month.atDay(1).toString(), month.atEndOfMonth().toString())
 
+    fun savings(month: YearMonth): Flow<List<Saving>> =
+        dao.savings(month.atDay(1).toString(), month.atEndOfMonth().toString())
+
+    /** Ingresos menos gastos de cada mes, terminando en [last]. Los meses sin movimientos van en cero. */
+    fun monthNets(last: YearMonth, count: Int): Flow<List<MonthNet>> {
+        val months = (count - 1 downTo 0).map { last.minusMonths(it.toLong()) }
+        return dao.monthNets(months.first().atDay(1).toString(), last.atEndOfMonth().toString()).map { rows ->
+            val nets = rows.associate { it.month to it.net }
+            months.map { MonthNet(it.toString(), nets[it.toString()] ?: 0) }
+        }
+    }
+
+    suspend fun saveSaving(item: Saving) {
+        requireAmounts(item.amountCents, item.usdCents, item.rate)
+        if (item.id == 0L) dao.insert(item) else dao.update(item)
+    }
+
+    suspend fun deleteSaving(item: Saving) = dao.delete(item)
+
+    private fun requireAmounts(cents: Long, usdCents: Long?, rate: Long?) {
+        require(cents in 1..Money.MAX_CENTS)
+        require(usdCents?.let { Exchange.toCordobas(it, requireNotNull(rate)) == cents } ?: true)
+    }
+
     suspend fun movement(id: Long): Movement? = dao.movement(id)
 
     suspend fun saveMovement(item: Movement): BudgetAlert? = db.withTransaction {
-        require(item.amountCents in 1..Money.MAX_CENTS)
-        require(item.usdCents?.let { Exchange.toCordobas(it, requireNotNull(item.rate)) == item.amountCents } ?: true)
+        requireAmounts(item.amountCents, item.usdCents, item.rate)
         val month = YearMonth.from(LocalDate.parse(item.date))
         val before = spent(item.categoryId, month)
         if (item.id == 0L) dao.insert(item) else dao.update(item)
@@ -142,7 +166,7 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
         BackupFormat.encode(
             Backup(
                 BackupFormat.APP, BackupFormat.VERSION, BackupFormat.CURRENCY,
-                dao.allCategories(), dao.allMovements(), dao.allRecurring(),
+                dao.allCategories(), dao.allMovements(), dao.allRecurring(), dao.allSavings(),
             ),
         )
     }
@@ -150,12 +174,14 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
     /** Reemplaza todo en una sola operación: si algo falla, los datos anteriores siguen intactos. */
     suspend fun restore(backup: Backup) {
         db.withTransaction {
+            dao.clearSavings()
             dao.clearMovements()
             dao.clearRecurring()
             dao.clearCategories()
             dao.insertCategories(backup.categories)
             dao.insertRecurring(backup.recurring)
             dao.insertMovements(backup.movements)
+            dao.insertSavings(backup.savings)
         }
     }
 }

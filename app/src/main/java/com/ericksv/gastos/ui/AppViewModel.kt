@@ -12,10 +12,12 @@ import com.ericksv.gastos.data.Backup
 import com.ericksv.gastos.data.BackupFormat
 import com.ericksv.gastos.data.Category
 import com.ericksv.gastos.data.InvalidBackupException
+import com.ericksv.gastos.data.MonthNet
 import com.ericksv.gastos.data.Movement
 import com.ericksv.gastos.data.Rate
 import com.ericksv.gastos.data.Recurring
 import com.ericksv.gastos.data.Repository
+import com.ericksv.gastos.data.Saving
 import com.ericksv.gastos.domain.BudgetLevel
 import com.ericksv.gastos.domain.Money
 import kotlinx.coroutines.CancellationException
@@ -26,7 +28,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -41,11 +42,14 @@ data class UiState(
     val categories: List<Category> = emptyList(),
     val recurring: List<Recurring> = emptyList(),
     val rate: Rate? = null,
+    val savings: List<Saving> = emptyList(),
+    val history: List<MonthNet> = emptyList(),
     val loaded: Boolean = false,
 ) {
     val income = movements.filter { it.isIncome }.sumOf { it.amountCents }
     val spent = movements.filter { !it.isIncome }.sumOf { it.amountCents }
     val balance = income - spent
+    val saved = savings.sumOf { it.amountCents }
     private val dollars = movements.filter { it.usdCents != null }
     val hasDollars = dollars.isNotEmpty()
     val dollarBalance = dollars.sumOf { (it.usdCents ?: 0) * if (it.isIncome) 1 else -1 }
@@ -62,13 +66,17 @@ class AppViewModel(private val repo: Repository) : ViewModel() {
     private val today = MutableStateFlow(LocalDate.now())
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val monthMovements = month.flatMapLatest { m -> repo.movements(m).map { m to it } }
+    private val monthState = month.flatMapLatest { m ->
+        combine(repo.movements(m), repo.savings(m), repo.monthNets(m, HISTORY_MONTHS)) { movements, savings, history ->
+            UiState(m, movements, savings = savings, history = history)
+        }
+    }
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val rate = today.flatMapLatest { repo.rate(it) }
 
-    val state = combine(monthMovements, repo.categories, repo.recurring, rate) { (m, items), cats, rec, rate ->
-        UiState(m, items, cats, rec, rate, loaded = true)
+    val state = combine(monthState, repo.categories, repo.recurring, rate) { data, cats, rec, rate ->
+        data.copy(categories = cats, recurring = rec, rate = rate, loaded = true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
 
     private val _messages = Channel<String>(Channel.BUFFERED)
@@ -115,6 +123,16 @@ class AppViewModel(private val repo: Repository) : ViewModel() {
         repo.deleteMovement(item)
         onDeleted()
         say("Movimiento borrado")
+    }
+
+    fun saveSaving(item: Saving) = launchSafely {
+        repo.saveSaving(item)
+        say("Ahorro guardado")
+    }
+
+    fun deleteSaving(item: Saving) = launchSafely {
+        repo.deleteSaving(item)
+        say("Ahorro borrado")
     }
 
     fun setBudget(item: Category, cents: Long?) = launchSafely { repo.saveCategory(item.copy(budgetCents = cents)) }
@@ -178,6 +196,8 @@ class AppViewModel(private val repo: Repository) : ViewModel() {
     }
 
     companion object {
+        private const val HISTORY_MONTHS = 6
+
         val Factory = viewModelFactory {
             initializer { AppViewModel((this[APPLICATION_KEY] as GastosApp).repository) }
         }

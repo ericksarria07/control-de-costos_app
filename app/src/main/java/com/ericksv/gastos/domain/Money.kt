@@ -45,6 +45,18 @@ object Money {
     fun toInput(cents: Long): String =
         if (cents % 100 == 0L) "${cents / 100}" else "${cents / 100}.${(cents % 100).toString().padStart(2, '0')}"
 
+    /** Monto corto para las barras: 950, 12.5k, 1.2M. */
+    fun compact(cents: Long): String {
+        val units = abs(cents) / 100.0
+        val (value, suffix) = when {
+            units >= 999_950 -> units / 1_000_000 to "M"
+            units >= 999.5 -> units / 1000 to "k"
+            else -> units to ""
+        }
+        val number = DecimalFormat(if (suffix.isEmpty()) "0" else "0.#", DecimalFormatSymbols(Locale.US)).format(value)
+        return (if (cents < 0 && number != "0") "−" else "") + number + suffix
+    }
+
     /** C$1,234.50 o US$20. El formato es el de Nicaragua, sin depender del idioma del teléfono. */
     fun format(cents: Long, usd: Boolean = false): String {
         val pattern = if (cents % 100 == 0L) "#,##0" else "#,##0.00"

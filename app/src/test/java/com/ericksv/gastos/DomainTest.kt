@@ -5,11 +5,13 @@ import com.ericksv.gastos.data.BackupFormat
 import com.ericksv.gastos.data.Category
 import com.ericksv.gastos.data.InvalidBackupException
 import com.ericksv.gastos.data.Movement
+import com.ericksv.gastos.data.Saving
 import com.ericksv.gastos.domain.BudgetLevel
 import com.ericksv.gastos.domain.Budgets
 import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
 import com.ericksv.gastos.domain.Recurrence
+import com.ericksv.gastos.domain.SavingsShare
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -74,6 +76,18 @@ class DomainTest {
         listOf("", "<html>Error</html>", bad).forEach { assertEquals(emptyMap<String, Long>(), Exchange.parseMonth(it, month)) }
     }
 
+    @Test fun `reparte los ingresos entre guardado y sobrante`() {
+        assertEquals(SavingsShare(0.25f, 0.25f, 50, 2500), SavingsShare.of(10000, 5000, 2500))
+        assertEquals(SavingsShare(0.5f, 0f, 50, 0), SavingsShare.of(10000, 5000, 9000))
+        assertEquals(SavingsShare(0f, 0f, 0, 0), SavingsShare.of(5000, 8000, 1000))
+        assertEquals(SavingsShare(0f, 0f, 0, 0), SavingsShare.of(0, 0, 0))
+    }
+
+    @Test fun `montos cortos`() {
+        mapOf(0L to "0", 95000L to "950", 99999L to "1k", 1250000L to "12.5k", -325369L to "−3.3k", 120000000L to "1.2M", -10L to "0")
+            .forEach { (cents, text) -> assertEquals(text, Money.compact(cents)) }
+    }
+
     @Test fun `niveles de presupuesto`() {
         assertEquals(BudgetLevel.OK, Budgets.level(7999, 10000))
         assertEquals(BudgetLevel.NEAR, Budgets.level(8000, 10000))
@@ -102,6 +116,7 @@ class DomainTest {
             Movement(1, 100, false, 1, "2026-12-19", "pan"),
             Movement(2, 73249, false, 1, "2026-12-19", usdCents = 2000, rate = 366243),
         ), emptyList(),
+        listOf(Saving(1, 73249, "2026-12-19", "banco", usdCents = 2000, rate = 366243)),
     )
 
     @Test fun `la copia conserva los datos`() = assertEquals(good, BackupFormat.decode(BackupFormat.encode(good)))
@@ -112,7 +127,7 @@ class DomainTest {
             {"id":2,"name":"Sueldo","isIncome":true,"budgetCents":null,"archived":false}],
             "movements":[{"id":1,"amountCents":100,"isIncome":false,"categoryId":1,"date":"2026-12-19",
             "note":"pan","recurringId":null,"recurringMonth":null}],"recurring":[]}"""
-        assertEquals(good.copy(movements = good.movements.take(1)), BackupFormat.decode(old))
+        assertEquals(good.copy(movements = good.movements.take(1), savings = emptyList()), BackupFormat.decode(old))
     }
 
     @Test fun `rechaza copias danadas`() {
@@ -128,6 +143,8 @@ class DomainTest {
             BackupFormat.encode(good.copy(movements = listOf(good.movements[0].copy(amountCents = -1)))),
             BackupFormat.encode(good.copy(movements = listOf(good.movements[0].copy(date = "2026-13-01")))),
             BackupFormat.encode(good.copy(movements = good.movements + good.movements)),
+            BackupFormat.encode(good.copy(savings = good.savings + good.savings)),
+            BackupFormat.encode(good.copy(savings = listOf(good.savings[0].copy(amountCents = 1)))),
         )
         bad.forEach { assertThrows(it, InvalidBackupException::class.java) { BackupFormat.decode(it) } }
     }

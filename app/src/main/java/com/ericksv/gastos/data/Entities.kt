@@ -68,6 +68,21 @@ data class Recurring(
     @ColumnInfo(defaultValue = "0") val inUsd: Boolean = false,
 )
 
+/** Dinero que la persona apartó. No es un gasto: sale de lo que le sobró. Montos igual que en [Movement]. */
+@Serializable
+@Entity(tableName = "savings", indices = [Index("date")])
+data class Saving(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val amountCents: Long,
+    val date: String,
+    val note: String = "",
+    val usdCents: Long? = null,
+    val rate: Long? = null,
+)
+
+/** Ingresos menos gastos de un mes (AAAA-MM). */
+data class MonthNet(val month: String, val net: Long)
+
 /** Tasa oficial de un día. */
 @Entity(tableName = "rates")
 data class Rate(@PrimaryKey val date: String, val value: Long)

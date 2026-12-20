@@ -9,6 +9,7 @@ import com.ericksv.gastos.data.Movement
 import com.ericksv.gastos.data.Rate
 import com.ericksv.gastos.data.Recurring
 import com.ericksv.gastos.data.Repository
+import com.ericksv.gastos.data.Saving
 import com.ericksv.gastos.domain.BudgetLevel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -99,10 +100,24 @@ class RepositoryTest {
         repo.saveRecurring(Recurring(name = "Renta", amountCents = 500, categoryId = c, day = 31, firstMonth = "2026-10"), today)
         repo.saveMovement(Movement(amountCents = 1999, isIncome = false, categoryId = c, date = "2026-12-05", note = "ñ €"))
         repo.saveRecurring(Recurring(name = "Streaming", amountCents = 1000, categoryId = c, day = 2, firstMonth = "2026-12", inUsd = true), today)
+        repo.saveSaving(Saving(amountCents = 73249, date = "2026-12-19", usdCents = 2000, rate = 366243))
         val copy = repo.exportBackup()
+        repo.deleteSaving(repo.savings(december).first().single())
         repo.movements(december).first().forEach { repo.deleteMovement(it) }
         repo.restore(BackupFormat.decode(copy))
         assertEquals(copy, repo.exportBackup())
+    }
+
+    @Test fun sobranteDeLosUltimosMeses() = runBlocking {
+        val c = expenseCategory().id
+        val salary = repo.categories.first().first { it.name == "Sueldo" }.id
+        repo.saveMovement(Movement(amountCents = 1000, isIncome = true, categoryId = salary, date = "2026-12-01"))
+        repo.saveMovement(Movement(amountCents = 300, isIncome = false, categoryId = c, date = "2026-12-31"))
+        repo.saveMovement(Movement(amountCents = 200, isIncome = false, categoryId = c, date = "2026-10-15"))
+        repo.saveMovement(Movement(amountCents = 999, isIncome = false, categoryId = c, date = "2026-09-30"))
+        repo.saveSaving(Saving(amountCents = 500, date = "2026-12-19"))
+        val nets = repo.monthNets(december, 3).first().map { it.month to it.net }
+        assertEquals(listOf("2026-10" to -200L, "2026-11" to 0L, "2026-12" to 700L), nets)
     }
 
     @Test fun laTasaSeConsultaUnaVezPorMesYSirveSinConexion() = runBlocking {

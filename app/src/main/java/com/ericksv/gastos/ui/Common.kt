@@ -37,11 +37,13 @@ import java.util.Locale
 
 private val spanish: Locale = Locale.forLanguageTag("es")
 private val monthFormat = DateTimeFormatter.ofPattern("LLLL yyyy", spanish)
+private val shortMonthFormat = DateTimeFormatter.ofPattern("LLL", spanish)
 private val dayFormat = DateTimeFormatter.ofPattern("EEEE d 'de' MMMM", spanish)
 private val fullFormat = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", spanish)
 
 private fun String.capitalized() = replaceFirstChar { it.titlecase(spanish) }
 fun YearMonth.label() = format(monthFormat).capitalized()
+fun YearMonth.shortLabel(): String = format(shortMonthFormat).trimEnd('.')
 fun LocalDate.fullLabel(): String = format(fullFormat)
 fun LocalDate.dayLabel() = when (this) {
     LocalDate.now() -> "Hoy"
