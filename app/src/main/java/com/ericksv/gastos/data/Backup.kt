@@ -1,12 +1,13 @@
 package com.ericksv.gastos.data
 
+import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import java.time.YearMonth
-import java.util.Currency
 
+/** En el formato 1 la moneda podía ser otra; sus montos se leen como córdobas, igual que al actualizar la app. */
 @Serializable
 data class Backup(
     val app: String,
@@ -21,7 +22,8 @@ class InvalidBackupException(message: String) : Exception(message)
 
 object BackupFormat {
     const val APP = "com.ericksv.gastos"
-    const val VERSION = 1
+    const val VERSION = 2
+    const val CURRENCY = "NIO"
     private val json = Json { encodeDefaults = true; prettyPrint = true }
 
     fun encode(backup: Backup): String = json.encodeToString(Backup.serializer(), backup)
@@ -34,11 +36,18 @@ object BackupFormat {
             throw InvalidBackupException("El archivo no es una copia de Mis gastos o está dañado.")
         }
         if (backup.app != APP) throw InvalidBackupException("El archivo no es una copia de Mis gastos.")
-        if (backup.version != VERSION) {
+        if (backup.version !in 1..VERSION) {
             throw InvalidBackupException("La copia es de otra versión de la app. Actualízala e inténtalo de nuevo.")
         }
         if (!isConsistent(backup)) throw InvalidBackupException("La copia tiene datos incompletos o dañados.")
-        return backup
+        return backup.copy(version = VERSION, currency = CURRENCY)
+    }
+
+    private fun dollarsOk(item: Movement): Boolean {
+        if (item.usdCents == null && item.rate == null) return true
+        val usd = item.usdCents ?: return false
+        val rate = item.rate ?: return false
+        return usd in 1..Money.MAX_CENTS && Exchange.isValid(rate) && Exchange.toCordobas(usd, rate) == item.amountCents
     }
 
     private fun isConsistent(b: Backup): Boolean {
@@ -48,7 +57,7 @@ object BackupFormat {
         fun monthOk(text: String) = runCatching { YearMonth.parse(text).toString() == text }.getOrDefault(false)
         fun dateOk(text: String) = runCatching { LocalDate.parse(text).toString() == text }.getOrDefault(false)
 
-        return runCatching { Currency.getInstance(b.currency) }.isSuccess &&
+        return (b.version == 1 || b.currency == CURRENCY) &&
             categories.size == b.categories.size &&
             recurringIds.size == b.recurring.size &&
             b.movements.map { it.id }.toSet().size == b.movements.size &&
@@ -63,6 +72,7 @@ object BackupFormat {
             b.movements.all {
                 it.id > 0 && amountOk(it.amountCents) && dateOk(it.date) &&
                     categories[it.categoryId]?.isIncome == it.isIncome &&
+                    dollarsOk(it) &&
                     (it.recurringId == null || it.recurringId in recurringIds) &&
                     (it.recurringMonth == null || monthOk(it.recurringMonth))
             } &&

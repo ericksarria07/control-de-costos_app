@@ -23,6 +23,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ericksv.gastos.data.Movement
+import com.ericksv.gastos.domain.Exchange
+import com.ericksv.gastos.domain.Money
 import java.time.LocalDate
 
 @Composable
@@ -73,12 +75,26 @@ private fun Balance(state: UiState) {
                 state.money(state.balance), fontWeight = FontWeight.SemiBold,
                 style = MaterialTheme.typography.displaySmall,
             )
+            if (state.hasDollars) {
+                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Figure("En córdobas", state.money(state.cordobaBalance), Modifier.weight(1f))
+                    Figure("En dólares", Money.format(state.dollarBalance, usd = true), Modifier.weight(1f))
+                }
+            }
             Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Figure("Gastaste", state.money(state.spent), Modifier.weight(1f))
                 Figure("Ingresaste", state.money(state.income), Modifier.weight(1f))
             }
+            Text(rateLabel(state), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall)
         }
     }
+}
+
+private fun rateLabel(state: UiState): String {
+    val rate = state.rate ?: return "Dólar oficial: conéctate a internet para consultarlo"
+    val date = LocalDate.parse(rate.date)
+    val day = if (date == LocalDate.now()) "hoy" else date.fullLabel()
+    return "Dólar oficial: ${Exchange.format(rate.value)} ($day)"
 }
 
 @Composable
@@ -108,10 +124,19 @@ private fun MovementRow(item: Movement, state: UiState, onClick: () -> Unit) {
                 )
             }
         }
-        Text(
-            (if (item.isIncome) "+" else "−") + state.money(item.amountCents),
-            style = MaterialTheme.typography.titleMedium,
-            color = if (item.isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-        )
+        Column(horizontalAlignment = Alignment.End) {
+            val usd = item.usdCents
+            Text(
+                (if (item.isIncome) "+" else "−") + Money.format(usd ?: item.amountCents, usd != null),
+                style = MaterialTheme.typography.titleMedium,
+                color = if (item.isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+            )
+            if (usd != null) {
+                Text(
+                    state.money(item.amountCents), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }

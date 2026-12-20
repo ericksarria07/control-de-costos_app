@@ -1,6 +1,8 @@
 # Mis gastos
 
-App de Android para llevar el control de gastos, ingresos, presupuestos y pagos fijos. Los datos se guardan solo en el teléfono: la app no tiene permiso de internet.
+App de Android para llevar el control de gastos, ingresos, presupuestos y pagos fijos. Los datos se guardan solo en el teléfono.
+
+La moneda principal es el córdoba y se puede anotar en dólares. La app usa internet solo para consultar la tasa oficial del Banco Central de Nicaragua; nunca envía tus movimientos.
 
 Hecha con Kotlin, Jetpack Compose y Room. Funciona en Android 8 o superior.
 
@@ -10,7 +12,9 @@ Hecha con Kotlin, Jetpack Compose y Room. Funciona en Android 8 o superior.
 - `app/src/main/java/com/ericksv/gastos/domain`: cálculos de dinero, presupuestos y gastos fijos.
 - `app/src/main/java/com/ericksv/gastos/ui`: pantallas.
 
-El dinero se guarda en centavos, como número entero.
+El dinero se guarda en centavos y la tasa con cuatro decimales, siempre como números enteros. Cada movimiento en dólares conserva su tasa, y `amountCents` es siempre su valor en córdobas.
+
+`res/raw/digicert_g2_intermedio.pem` es un certificado público de DigiCert que el servidor del Banco Central no envía. Vence en marzo de 2031.
 
 ## Comandos
 

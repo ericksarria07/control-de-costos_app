@@ -13,6 +13,7 @@ import com.ericksv.gastos.data.BackupFormat
 import com.ericksv.gastos.data.Category
 import com.ericksv.gastos.data.InvalidBackupException
 import com.ericksv.gastos.data.Movement
+import com.ericksv.gastos.data.Rate
 import com.ericksv.gastos.data.Recurring
 import com.ericksv.gastos.data.Repository
 import com.ericksv.gastos.domain.BudgetLevel
@@ -39,28 +40,35 @@ data class UiState(
     val movements: List<Movement> = emptyList(),
     val categories: List<Category> = emptyList(),
     val recurring: List<Recurring> = emptyList(),
-    val currency: String = Money.defaultCurrency(),
+    val rate: Rate? = null,
     val loaded: Boolean = false,
 ) {
     val income = movements.filter { it.isIncome }.sumOf { it.amountCents }
     val spent = movements.filter { !it.isIncome }.sumOf { it.amountCents }
     val balance = income - spent
+    private val dollars = movements.filter { it.usdCents != null }
+    val hasDollars = dollars.isNotEmpty()
+    val dollarBalance = dollars.sumOf { (it.usdCents ?: 0) * if (it.isIncome) 1 else -1 }
+    val cordobaBalance = movements.filter { it.usdCents == null }.sumOf { it.amountCents * if (it.isIncome) 1 else -1 }
     val names: Map<Long, String> = categories.associate { it.id to it.name }
     val spentByCategory: Map<Long, Long> = movements.filter { !it.isIncome }
         .groupBy { it.categoryId }.mapValues { (_, items) -> items.sumOf { it.amountCents } }
 
-    fun money(cents: Long) = Money.format(cents, currency)
+    fun money(cents: Long) = Money.format(cents)
 }
 
 class AppViewModel(private val repo: Repository) : ViewModel() {
     private val month = MutableStateFlow(YearMonth.now())
-    private var openedMonth = YearMonth.now()
+    private val today = MutableStateFlow(LocalDate.now())
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val monthMovements = month.flatMapLatest { m -> repo.movements(m).map { m to it } }
 
-    val state = combine(monthMovements, repo.categories, repo.recurring, repo.currency) { (m, items), cats, rec, cur ->
-        UiState(m, items, cats, rec, cur, loaded = true)
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val rate = today.flatMapLatest { repo.rate(it) }
+
+    val state = combine(monthMovements, repo.categories, repo.recurring, rate) { (m, items), cats, rec, rate ->
+        UiState(m, items, cats, rec, rate, loaded = true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
 
     private val _messages = Channel<String>(Channel.BUFFERED)
@@ -71,11 +79,10 @@ class AppViewModel(private val repo: Repository) : ViewModel() {
 
     /** Se llama cada vez que la app vuelve a primer plano. */
     fun onAppOpened() {
-        val now = YearMonth.now()
-        if (now != openedMonth) {
-            if (month.value == openedMonth) month.value = now
-            openedMonth = now
-        }
+        val now = LocalDate.now()
+        if (month.value == YearMonth.from(today.value)) month.value = YearMonth.from(now)
+        today.value = now
+        launchSafely { repo.officialRate(now) }
         launchSafely {
             val created = repo.generateRecurring()
             if (created == 1) say("Se anotó 1 gasto fijo")
@@ -86,6 +93,8 @@ class AppViewModel(private val repo: Repository) : ViewModel() {
     fun moveMonth(delta: Long) { month.value = month.value.plusMonths(delta) }
 
     suspend fun movement(id: Long) = repo.movement(id)
+    suspend fun officialRate(date: LocalDate) = repo.officialRate(date)
+    suspend fun savedRate(date: LocalDate) = repo.savedRate(date)
 
     fun saveMovement(item: Movement, onSaved: () -> Unit, onFailed: () -> Unit) = launchSafely(onFailed) {
         val alert = repo.saveMovement(item)
@@ -94,8 +103,7 @@ class AppViewModel(private val repo: Repository) : ViewModel() {
         if (alert == null) {
             say("Guardado")
         } else {
-            val money = { cents: Long -> Money.format(cents, repo.currency.value) }
-            val amounts = "${money(alert.spentCents)} de ${money(alert.limitCents)}"
+            val amounts = "${Money.format(alert.spentCents)} de ${Money.format(alert.limitCents)}"
             say(
                 if (alert.level == BudgetLevel.OVER) "Llegaste al límite de ${alert.category}: $amounts"
                 else "Te acercas al límite de ${alert.category}: $amounts",
@@ -128,8 +136,6 @@ class AppViewModel(private val repo: Repository) : ViewModel() {
     fun deleteRecurring(item: Recurring) = launchSafely { repo.deleteRecurring(item) }
     fun setRecurringActive(item: Recurring, active: Boolean) =
         launchSafely { repo.setRecurringActive(item, active) }
-
-    fun setCurrency(code: String) = repo.setCurrency(code)
 
     fun export(resolver: ContentResolver, uri: Uri) = launchSafely {
         val text = repo.exportBackup()

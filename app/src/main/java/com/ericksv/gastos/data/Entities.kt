@@ -1,5 +1,6 @@
 package com.ericksv.gastos.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -17,7 +18,11 @@ data class Category(
     val archived: Boolean = false,
 )
 
-/** [date] en formato AAAA-MM-DD, que además se ordena bien como texto. */
+/**
+ * [date] en formato AAAA-MM-DD, que además se ordena bien como texto.
+ * [amountCents] es siempre el valor en córdobas. Si se anotó en dólares, [usdCents] es el monto
+ * original y [rate] la tasa usada (ver Exchange); si no, ambos son null.
+ */
 @Serializable
 @Entity(
     tableName = "movements",
@@ -40,9 +45,11 @@ data class Movement(
     val note: String = "",
     val recurringId: Long? = null,
     val recurringMonth: String? = null,
+    val usdCents: Long? = null,
+    val rate: Long? = null,
 )
 
-/** Pago mensual. [lastMonth] (AAAA-MM) evita volver a crear uno que la persona borró. */
+/** Pago mensual. [lastMonth] (AAAA-MM) evita volver a crear uno que la persona borró. [amountCents] está en su propia moneda. */
 @Serializable
 @Entity(
     tableName = "recurring",
@@ -58,4 +65,9 @@ data class Recurring(
     val firstMonth: String,
     val lastMonth: String? = null,
     val active: Boolean = true,
+    @ColumnInfo(defaultValue = "0") val inUsd: Boolean = false,
 )
+
+/** Tasa oficial de un día. */
+@Entity(tableName = "rates")
+data class Rate(@PrimaryKey val date: String, val value: Long)

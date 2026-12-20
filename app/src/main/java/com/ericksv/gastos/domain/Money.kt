@@ -2,10 +2,10 @@ package com.ericksv.gastos.domain
 
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
-import java.text.NumberFormat
-import java.util.Currency
 import java.util.Locale
+import kotlin.math.abs
 
 /** Todo el dinero se guarda en centavos (Long) para no perder precisión. */
 object Money {
@@ -42,19 +42,13 @@ object Money {
     }
 
     /** Texto para volver a editar un monto: sin símbolo ni miles. */
-    fun toInput(cents: Long, locale: Locale = Locale.getDefault()): String {
-        val sep = DecimalFormatSymbols.getInstance(locale).decimalSeparator.let { if (it == ',') ',' else '.' }
-        val fraction = cents % 100
-        return if (fraction == 0L) "${cents / 100}" else "${cents / 100}$sep${fraction.toString().padStart(2, '0')}"
+    fun toInput(cents: Long): String =
+        if (cents % 100 == 0L) "${cents / 100}" else "${cents / 100}.${(cents % 100).toString().padStart(2, '0')}"
+
+    /** C$1,234.50 o US$20. El formato es el de Nicaragua, sin depender del idioma del teléfono. */
+    fun format(cents: Long, usd: Boolean = false): String {
+        val pattern = if (cents % 100 == 0L) "#,##0" else "#,##0.00"
+        val number = DecimalFormat(pattern, DecimalFormatSymbols(Locale.US)).format(BigDecimal.valueOf(abs(cents), 2))
+        return (if (cents < 0) "−" else "") + (if (usd) "US$" else "C$") + number
     }
-
-    fun format(cents: Long, currencyCode: String, locale: Locale = Locale.getDefault()): String =
-        NumberFormat.getCurrencyInstance(locale).apply {
-            currency = runCatching { Currency.getInstance(currencyCode) }.getOrDefault(currency)
-            minimumFractionDigits = if (cents % 100 == 0L) 0 else 2
-            maximumFractionDigits = 2
-        }.format(BigDecimal.valueOf(cents, 2))
-
-    fun defaultCurrency(locale: Locale = Locale.getDefault()): String =
-        runCatching { Currency.getInstance(locale)?.currencyCode }.getOrNull() ?: "USD"
 }

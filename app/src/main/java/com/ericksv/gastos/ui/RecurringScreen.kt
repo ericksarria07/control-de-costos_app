@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -32,6 +33,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import com.ericksv.gastos.data.Recurring
 import com.ericksv.gastos.domain.Money
 import java.time.YearMonth
@@ -63,7 +65,7 @@ fun RecurringScreen(
                 Column(Modifier.weight(1f)) {
                     Text(item.name, style = MaterialTheme.typography.bodyLarge)
                     Text(
-                        "${state.money(item.amountCents)}, día ${item.day}" + if (item.active) "" else ". En pausa",
+                        "${Money.format(item.amountCents, item.inUsd)}, día ${item.day}" + if (item.active) "" else ". En pausa",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -85,6 +87,7 @@ private fun RecurringDialog(
     var amount by rememberSaveable { mutableStateOf(item?.let { Money.toInput(it.amountCents) }.orEmpty()) }
     var day by rememberSaveable { mutableStateOf(item?.day?.toString().orEmpty()) }
     var categoryId by rememberSaveable { mutableStateOf(item?.categoryId ?: 0L) }
+    var inUsd by rememberSaveable { mutableStateOf(item?.inUsd ?: false) }
     var thisMonth by rememberSaveable { mutableStateOf(true) }
     var askDelete by rememberSaveable { mutableStateOf(false) }
     val cents = Money.parse(amount) ?: 0
@@ -99,6 +102,9 @@ private fun RecurringDialog(
     }
     AlertDialog(
         onDismissRequest = onDismiss,
+        // El formulario es largo: se reduce y se desplaza para que el teclado no tape los botones.
+        modifier = Modifier.safeDrawingPadding(),
+        properties = DialogProperties(decorFitsSystemWindows = false),
         title = { Text(if (item == null) "Nuevo gasto fijo" else "Editar gasto fijo") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -106,7 +112,14 @@ private fun RecurringDialog(
                     name, { name = it.take(60) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nombre") },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
-                AmountField(amount, { amount = it }, state.currency, "Monto")
+                CurrencyToggle(inUsd) { inUsd = it }
+                AmountField(amount, { amount = it }, "Monto", usd = inUsd)
+                if (inUsd) {
+                    Text(
+                        "Se convierte con la tasa oficial del día del pago.", style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 OutlinedTextField(
                     day, { day = it.filter(Char::isDigit).take(2) }, Modifier.fillMaxWidth(), singleLine = true,
                     label = { Text("Día del mes") }, isError = day.isNotEmpty() && dayNumber == null,
@@ -139,7 +152,12 @@ private fun RecurringDialog(
                 onClick = {
                     val first = YearMonth.now().plusMonths(if (thisMonth) 0 else 1).toString()
                     val base = item ?: Recurring(name = "", amountCents = 0, categoryId = 0, day = 1, firstMonth = first)
-                    onSave(base.copy(name = name.trim(), amountCents = cents, day = dayNumber ?: 1, categoryId = categoryId))
+                    onSave(
+                        base.copy(
+                            name = name.trim(), amountCents = cents, day = dayNumber ?: 1,
+                            categoryId = categoryId, inUsd = inUsd,
+                        ),
+                    )
                     onDismiss()
                 },
             ) { Text("Guardar") }

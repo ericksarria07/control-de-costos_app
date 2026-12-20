@@ -43,9 +43,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.ericksv.gastos.data.Category
 import com.ericksv.gastos.data.Movement
+import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
 import java.time.Instant
 import java.time.LocalDate
@@ -61,6 +63,12 @@ fun MovementScreen(id: Long, state: UiState, vm: AppViewModel, onClose: () -> Un
     var categoryId by rememberSaveable { mutableStateOf(0L) }
     var date by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var note by rememberSaveable { mutableStateOf("") }
+    var inUsd by rememberSaveable { mutableStateOf(false) }
+    var rateText by rememberSaveable { mutableStateOf("") }
+    var rateEdited by rememberSaveable { mutableStateOf(false) }
+    // Fecha para la que ya se buscó la tasa, y fecha real de la tasa encontrada.
+    var rateFor by rememberSaveable { mutableStateOf("") }
+    var rateDate by rememberSaveable { mutableStateOf("") }
     var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
     var pickDate by rememberSaveable { mutableStateOf(false) }
@@ -73,7 +81,16 @@ fun MovementScreen(id: Long, state: UiState, vm: AppViewModel, onClose: () -> Un
             original = item
             if (!ready) {
                 isIncome = item.isIncome
-                amount = Money.toInput(item.amountCents)
+                amount = Money.toInput(item.usdCents ?: item.amountCents)
+                if (item.usdCents != null && item.rate != null) {
+                    inUsd = true
+                    rateText = Exchange.toInput(item.rate)
+                    // Si no coincide con la oficial guardada, se respeta como escrita a mano.
+                    val saved = vm.savedRate(LocalDate.parse(item.date))
+                    rateEdited = saved?.value != item.rate
+                    rateFor = item.date
+                    rateDate = saved?.date.orEmpty()
+                }
                 categoryId = item.categoryId
                 date = item.date
                 note = item.note
@@ -83,6 +100,18 @@ fun MovementScreen(id: Long, state: UiState, vm: AppViewModel, onClose: () -> Un
             focus.requestFocus()
         }
     }
+
+    LaunchedEffect(ready, inUsd, date, rateEdited, rateFor) {
+        if (ready && inUsd && !rateEdited && rateFor != date) {
+            val found = vm.officialRate(LocalDate.parse(date))
+            rateText = found?.let { Exchange.toInput(it.value) }.orEmpty()
+            rateDate = found?.date.orEmpty()
+            rateFor = date
+        }
+    }
+    val amountCents = Money.parse(amount) ?: 0
+    val rate = Exchange.parse(rateText).takeIf { rateEdited || rateFor == date }
+    val cordobas = if (inUsd) rate?.let { Exchange.toCordobas(amountCents, it) } else amountCents.takeIf { it > 0 }
 
     Column(Modifier.fillMaxSize().imePadding()) {
         TopAppBar(
@@ -107,9 +136,36 @@ fun MovementScreen(id: Long, state: UiState, vm: AppViewModel, onClose: () -> Un
                     ) { Text(label) }
                 }
             }
+            CurrencyToggle(inUsd) { inUsd = it }
             AmountField(
-                amount, { amount = it }, state.currency, "Monto", Modifier.focusRequester(focus), showError = tried,
+                amount, { amount = it }, "Monto", Modifier.focusRequester(focus), usd = inUsd, showError = tried,
             )
+            if (inUsd) {
+                val hint = when {
+                    rateEdited && rate == null -> "Escribe una tasa válida, por ejemplo 36.62"
+                    rateEdited -> "Tasa escrita por ti"
+                    rateFor != date -> "Consultando la tasa oficial…"
+                    rateDate.isEmpty() -> "No se pudo consultar. Escribe la tasa."
+                    rateDate == date -> "Oficial del Banco Central"
+                    else -> "Última guardada, del ${LocalDate.parse(rateDate).fullLabel()}"
+                }
+                OutlinedTextField(
+                    rateText, { rateText = it.take(9); rateEdited = true }, Modifier.fillMaxWidth(), singleLine = true,
+                    label = { Text("Córdobas por dólar") }, supportingText = { Text(hint) },
+                    isError = rate == null && (rateEdited || tried),
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                )
+                if (rateEdited) {
+                    TextButton({ rateEdited = false; rateFor = "" }) { Text("Usar la tasa oficial") }
+                }
+                if (amountCents > 0 && rate != null) {
+                    Text(
+                        if (cordobas != null) "Equivale a ${Money.format(cordobas)}" else "El monto es demasiado grande o pequeño",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (cordobas != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
             CategoryChips(
                 state.categories.filter { it.isIncome == isIncome && (!it.archived || it.id == original?.categoryId) },
                 categoryId, missing = tried && categoryId == 0L,
@@ -126,13 +182,13 @@ fun MovementScreen(id: Long, state: UiState, vm: AppViewModel, onClose: () -> Un
         Button(
             onClick = {
                 tried = true
-                val cents = Money.parse(amount) ?: 0
-                if (cents > 0 && categoryId != 0L) {
+                if (cordobas != null && categoryId != 0L) {
                     saving = true
                     val base = original ?: Movement(amountCents = 0, isIncome = false, categoryId = 0, date = date)
                     vm.saveMovement(
                         base.copy(
-                            amountCents = cents, isIncome = isIncome, categoryId = categoryId,
+                            amountCents = cordobas, usdCents = if (inUsd) amountCents else null,
+                            rate = if (inUsd) rate else null, isIncome = isIncome, categoryId = categoryId,
                             date = date, note = note.trim(),
                         ),
                         onSaved = onClose,

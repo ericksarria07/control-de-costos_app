@@ -1,33 +1,45 @@
 package com.ericksv.gastos.data
 
-import android.content.SharedPreferences
-import androidx.core.content.edit
 import androidx.room.withTransaction
 import com.ericksv.gastos.domain.BudgetLevel
 import com.ericksv.gastos.domain.Budgets
+import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
 import com.ericksv.gastos.domain.Recurrence
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.io.IOException
 import java.time.LocalDate
 import java.time.YearMonth
 
 /** Aviso que se muestra al guardar un gasto que cruza el 80 % o el 100 % del presupuesto. */
 data class BudgetAlert(val category: String, val level: BudgetLevel, val spentCents: Long, val limitCents: Long)
 
-class Repository(private val db: GastosDatabase, private val prefs: SharedPreferences) {
+class Repository(private val db: GastosDatabase, private val rates: RateSource) {
     private val dao = db.dao()
+    private val fetching = Mutex()
 
     val categories: Flow<List<Category>> = dao.categories()
     val recurring: Flow<List<Recurring>> = dao.recurring()
 
-    private val _currency = MutableStateFlow(prefs.getString("currency", null) ?: Money.defaultCurrency())
-    val currency: StateFlow<String> = _currency
+    /** La tasa guardada más cercana a [date], que se actualiza sola al descargar otra. */
+    fun rate(date: LocalDate): Flow<Rate?> = dao.nearestRateFlow(date.toString())
 
-    fun setCurrency(code: String) {
-        prefs.edit { putString("currency", code) }
-        _currency.value = code
+    suspend fun savedRate(date: LocalDate): Rate? = dao.nearestRate(date.toString())
+
+    /** Tasa oficial del día. Sin conexión devuelve la más cercana guardada, o null si no hay ninguna. */
+    suspend fun officialRate(date: LocalDate): Rate? {
+        fetching.withLock {
+            if (dao.rate(date.toString()) == null) {
+                try {
+                    dao.insertRates(rates.month(YearMonth.from(date)))
+                } catch (_: IOException) {
+                    // Sin conexión o servicio caído: se usa lo guardado.
+                }
+            }
+        }
+        return savedRate(date)
     }
 
     fun movements(month: YearMonth): Flow<List<Movement>> =
@@ -37,6 +49,7 @@ class Repository(private val db: GastosDatabase, private val prefs: SharedPrefer
 
     suspend fun saveMovement(item: Movement): BudgetAlert? = db.withTransaction {
         require(item.amountCents in 1..Money.MAX_CENTS)
+        require(item.usdCents?.let { Exchange.toCordobas(it, requireNotNull(item.rate)) == item.amountCents } ?: true)
         val month = YearMonth.from(LocalDate.parse(item.date))
         val before = spent(item.categoryId, month)
         if (item.id == 0L) dao.insert(item) else dao.update(item)
@@ -84,24 +97,43 @@ class Repository(private val db: GastosDatabase, private val prefs: SharedPrefer
         if (active) generateRecurring(today)
     }
 
-    /** Anota los pagos pendientes hasta hoy. Se puede llamar muchas veces sin duplicar nada. */
-    suspend fun generateRecurring(today: LocalDate = LocalDate.now()): Int = db.withTransaction {
+    /**
+     * Anota los pagos pendientes hasta hoy. Se puede llamar muchas veces sin duplicar nada.
+     * Los de córdobas van primero: no esperan a internet.
+     */
+    suspend fun generateRecurring(today: LocalDate = LocalDate.now()): Int {
+        val cordobas = generate(today, inUsd = false)
+        dao.allRecurring().filter { it.active && it.inUsd }
+            .flatMap { pending(it, today) }.distinctBy { YearMonth.from(it) }
+            .forEach { officialRate(it) }
+        return cordobas + generate(today, inUsd = true)
+    }
+
+    private fun pending(item: Recurring, today: LocalDate) = Recurrence.pending(
+        item.day, YearMonth.parse(item.firstMonth), item.lastMonth?.let(YearMonth::parse), today,
+    )
+
+    private suspend fun generate(today: LocalDate, inUsd: Boolean): Int = db.withTransaction {
         var created = 0
-        dao.allRecurring().filter { it.active }.forEach { item ->
-            val dates = Recurrence.pending(
-                item.day, YearMonth.parse(item.firstMonth), item.lastMonth?.let(YearMonth::parse), today,
-            )
-            dates.forEach { date ->
+        dao.allRecurring().filter { it.active && it.inUsd == inUsd }.forEach { item ->
+            var last: LocalDate? = null
+            for (date in pending(item, today)) {
+                val rate = if (inUsd) savedRate(date)?.value else null
+                // Sin tasa queda pendiente para la próxima vez.
+                val cents = if (inUsd) rate?.let { Exchange.toCordobas(item.amountCents, it) } else item.amountCents
+                if (cents == null) break
                 val id = dao.insertGenerated(
                     Movement(
-                        amountCents = item.amountCents, isIncome = false, categoryId = item.categoryId,
+                        amountCents = cents, isIncome = false, categoryId = item.categoryId,
                         date = date.toString(), note = item.name,
                         recurringId = item.id, recurringMonth = YearMonth.from(date).toString(),
+                        usdCents = if (inUsd) item.amountCents else null, rate = rate,
                     ),
                 )
                 if (id != -1L) created++
+                last = date
             }
-            dates.lastOrNull()?.let { dao.update(item.copy(lastMonth = YearMonth.from(it).toString())) }
+            last?.let { dao.update(item.copy(lastMonth = YearMonth.from(it).toString())) }
         }
         created
     }
@@ -109,7 +141,7 @@ class Repository(private val db: GastosDatabase, private val prefs: SharedPrefer
     suspend fun exportBackup(): String = db.withTransaction {
         BackupFormat.encode(
             Backup(
-                BackupFormat.APP, BackupFormat.VERSION, currency.value,
+                BackupFormat.APP, BackupFormat.VERSION, BackupFormat.CURRENCY,
                 dao.allCategories(), dao.allMovements(), dao.allRecurring(),
             ),
         )
@@ -125,6 +157,5 @@ class Repository(private val db: GastosDatabase, private val prefs: SharedPrefer
             dao.insertRecurring(backup.recurring)
             dao.insertMovements(backup.movements)
         }
-        setCurrency(backup.currency)
     }
 }
