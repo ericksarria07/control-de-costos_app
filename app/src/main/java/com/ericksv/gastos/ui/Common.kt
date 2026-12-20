@@ -19,15 +19,11 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -227,24 +223,10 @@ fun SecondaryButton(
     content = content,
 )
 
-@Composable
-fun CurrencyToggle(usd: Boolean, onChange: (Boolean) -> Unit) =
-    Choice(listOf("Córdobas", "Dólares"), if (usd) 1 else 0) { onChange(it == 1) }
+private val currencies = listOf(Option("Córdobas", symbol = "C$"), Option("Dólares", symbol = "US$"))
 
-/** Botones para elegir una sola opción. [check] muestra la marca de la elegida; se omite si falta espacio. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Choice(options: List<String>, selected: Int, check: Boolean = true, onSelect: (Int) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, label ->
-            SegmentedButton(
-                selected = selected == index, onClick = { if (selected != index) onSelect(index) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                icon = { if (check) SegmentedButtonDefaults.Icon(selected == index) },
-            ) { Text(label, maxLines = 1) }
-        }
-    }
-}
+fun CurrencyToggle(usd: Boolean, onChange: (Boolean) -> Unit) = Choice(currencies, if (usd) 1 else 0) { onChange(it == 1) }
 
 @Composable
 fun Detail(text: String) =

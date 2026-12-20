@@ -37,6 +37,8 @@ import com.ericksv.gastos.domain.Money
 import java.time.LocalDate
 import kotlin.math.abs
 
+private val directions = listOf(Option("Doy dólares", symbol = "US$"), Option("Doy córdobas", symbol = "C$"))
+
 /** Cambio entre dólares y córdobas. [typeToggle] permite pasar a gasto o ingreso; null al editar. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -102,7 +104,7 @@ fun ExchangeScreen(id: Long, vm: AppViewModel, onClose: () -> Unit, typeToggle: 
         ) {
             HeroAmountField(given, { given = it }, usd = toCordobas, showError = tried, label = "Entregas")
             typeToggle?.invoke()
-            Choice(listOf("Doy dólares", "Doy córdobas"), if (toCordobas) 0 else 1) {
+            Choice(directions, if (toCordobas) 0 else 1) {
                 toCordobas = it == 0
                 // Los montos escritos eran de la otra moneda.
                 receivedEdited = false

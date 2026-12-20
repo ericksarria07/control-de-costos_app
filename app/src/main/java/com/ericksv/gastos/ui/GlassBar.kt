@@ -72,6 +72,17 @@ private val CapsulePadding = 16.dp
 private val MinTouch = 48.dp
 private const val MAX_LABEL_SCALE = 1.2f
 
+internal val CapsuleSpring = spring<Float>(dampingRatio = 0.72f, stiffness = 380f)
+
+internal class Span(val start: Float, val width: Float)
+
+/** La cápsula es el promedio de las opciones según su avance: así se desliza de una a otra. */
+internal fun capsuleSpan(values: List<Float>, starts: List<Float>, widths: List<Float>): Span {
+    val total = values.sum().coerceAtLeast(0.001f)
+    fun average(of: List<Float>) = values.indices.sumOf { (values[it] * of[it]).toDouble() }.toFloat() / total
+    return Span(average(starts), average(widths))
+}
+
 /**
  * Barra flotante de vidrio con el botón Anotar al lado. [backdrop] es el contenido que pasa por detrás;
  * esta barra debe quedar fuera de él, porque leerse a sí misma cierra la app.
@@ -115,7 +126,7 @@ private fun Modifier.glass(backdrop: Backdrop): Modifier {
 private fun Tabs(tabs: List<Tab>, selected: Int, onSelect: (Tab) -> Unit, modifier: Modifier) {
     // Cada pestaña tiene su propio avance de 0 a 1; si se toca otra a mitad de camino, todas siguen desde donde iban.
     val progress = tabs.mapIndexed { index, tab ->
-        animateFloatAsState(if (index == selected) 1f else 0f, spring(dampingRatio = 0.72f, stiffness = 380f), label = tab.route)
+        animateFloatAsState(if (index == selected) 1f else 0f, CapsuleSpring, label = tab.route)
     }
     val measurer = rememberTextMeasurer()
     val style = MaterialTheme.typography.labelLarge
@@ -139,21 +150,18 @@ private fun Tabs(tabs: List<Tab>, selected: Int, onSelect: (Tab) -> Unit, modifi
             modifier = Modifier.selectableGroup(),
         ) { measurables, limits ->
             val values = progress.map { it.value.coerceAtLeast(0f) }
-            val total = values.sum().coerceAtLeast(0.001f)
             val used = values.indices.sumOf { (values[it] * expanded[it]).toDouble() }.toFloat()
             val rest = values.sumOf { (1f - it).toDouble() }.toFloat().coerceAtLeast(0.001f)
             val slot = ((limits.maxWidth - used) / rest).coerceAtLeast(0f)
             val widths = values.indices.map { (values[it] * expanded[it] + (1f - values[it]) * slot).coerceAtLeast(0f) }
             val starts = widths.runningFold(0f) { sum, width -> sum + width }
-            // La cápsula es el promedio de las pestañas según su avance: así se desliza de una a otra.
-            val capsuleStart = values.indices.sumOf { (values[it] * starts[it]).toDouble() }.toFloat() / total
-            val capsuleWidth = values.indices.sumOf { (values[it] * widths[it]).toDouble() }.toFloat() / total
+            val span = capsuleSpan(values, starts, widths)
 
             val height = limits.maxHeight
-            val background = measurables[0].measure(Constraints.fixed(capsuleWidth.roundToInt(), height))
+            val background = measurables[0].measure(Constraints.fixed(span.width.roundToInt(), height))
             val items = measurables.drop(1).mapIndexed { i, item -> item.measure(Constraints.fixed(widths[i].roundToInt(), height)) }
             layout(limits.maxWidth, height) {
-                background.placeRelative(capsuleStart.roundToInt(), 0)
+                background.placeRelative(span.start.roundToInt(), 0)
                 items.forEachIndexed { i, item -> item.placeRelative(starts[i].roundToInt(), 0) }
             }
         }
@@ -185,7 +193,7 @@ private fun TabItem(tab: Tab, selected: Boolean, progress: State<Float>, compact
 }
 
 /** Abre o cierra el elemento a lo ancho según [fraction], sin recomponer en cada cuadro. */
-private fun Modifier.reveal(fraction: () -> Float) = this
+internal fun Modifier.reveal(fraction: () -> Float) = this
     .graphicsLayer { alpha = fraction().coerceIn(0f, 1f) }
     .clipToBounds()
     .layout { measurable, constraints ->
@@ -194,9 +202,9 @@ private fun Modifier.reveal(fraction: () -> Float) = this
     }
 
 @Composable
-private fun pressScale(interaction: MutableInteractionSource): State<Float> {
-    val pressed by interaction.collectIsPressedAsState()
-    return animateFloatAsState(if (pressed) 0.88f else 1f, spring(dampingRatio = 0.6f, stiffness = 700f), label = "presión")
+internal fun pressScale(interaction: MutableInteractionSource, pressed: Float = 0.88f): State<Float> {
+    val isPressed by interaction.collectIsPressedAsState()
+    return animateFloatAsState(if (isPressed) pressed else 1f, spring(dampingRatio = 0.6f, stiffness = 700f), label = "presión")
 }
 
 @Composable

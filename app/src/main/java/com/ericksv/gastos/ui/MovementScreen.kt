@@ -20,6 +20,7 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -40,9 +41,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.ericksv.gastos.R
 import com.ericksv.gastos.data.Category
 import com.ericksv.gastos.data.Movement
 import com.ericksv.gastos.domain.Exchange
@@ -51,13 +55,22 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
-private val types = listOf("Gasto", "Ingreso", "Cambio")
+/** Gasto, ingreso y cambio, en ese orden. */
+@Composable
+fun typeOptions() = listOf(
+    Option("Gasto", ImageVector.vectorResource(R.drawable.ic_out)),
+    Option("Ingreso", ImageVector.vectorResource(R.drawable.ic_in)),
+    Option("Cambio", ImageVector.vectorResource(R.drawable.ic_exchange)),
+)
 
 /** Anotar algo nuevo: gasto, ingreso o cambio de moneda. Al pasar de uno a otro se conserva lo escrito en cada uno. */
 @Composable
 fun AddScreen(state: UiState, vm: AppViewModel, onClose: () -> Unit) {
     var type by rememberSaveable { mutableIntStateOf(0) }
-    val toggle = @Composable { Choice(types, type, check = false) { type = it } }
+    val types = typeOptions()
+    // Fuera de los formularios, para que la cápsula termine su recorrido al pasar de uno a otro.
+    val motion = rememberChoiceMotion(types.size, type)
+    val toggle = @Composable { Choice(types, type, motion = motion) { type = it } }
     rememberSaveableStateHolder().SaveableStateProvider(type == 2) {
         if (type == 2) ExchangeScreen(0, vm, onClose, toggle)
         else MovementScreen(0, state, vm, onClose, type == 1, toggle)
@@ -146,7 +159,7 @@ fun MovementScreen(
         ) {
             HeroAmountField(amount, { amount = it }, inUsd, Modifier.focusRequester(focus), showError = tried)
             if (typeToggle != null) typeToggle()
-            else Choice(types.take(2), if (isIncome) 1 else 0) { savedIsIncome = it == 1 }
+            else Choice(typeOptions().take(2), if (isIncome) 1 else 0) { savedIsIncome = it == 1 }
             CurrencyToggle(inUsd) { inUsd = it }
             if (inUsd) {
                 val hint = when {
@@ -224,7 +237,12 @@ fun CategoryChips(categories: List<Category>, selected: Long, missing: Boolean, 
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             categories.forEach {
-                FilterChip(selected == it.id, { onSelect(it.id) }, label = { Text(it.name) })
+                FilterChip(
+                    selected == it.id, { onSelect(it.id) }, label = { Text(it.name) },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = appColors.capsule, selectedLabelColor = appColors.onCapsule,
+                    ),
+                )
             }
         }
     }
