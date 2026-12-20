@@ -6,10 +6,12 @@ import com.ericksv.gastos.data.BackupFormat
 import com.ericksv.gastos.data.Category
 import com.ericksv.gastos.data.GastosDatabase
 import com.ericksv.gastos.data.Movement
+import com.ericksv.gastos.data.NotEnoughSavingsException
 import com.ericksv.gastos.data.Rate
 import com.ericksv.gastos.data.Recurring
 import com.ericksv.gastos.data.Repository
 import com.ericksv.gastos.data.Saving
+import com.ericksv.gastos.data.SavingsTotal
 import com.ericksv.gastos.domain.BudgetLevel
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -118,6 +120,28 @@ class RepositoryTest {
         repo.saveSaving(Saving(amountCents = 500, date = "2026-12-19"))
         val nets = repo.monthNets(december, 3).first().map { it.month to it.net }
         assertEquals(listOf("2026-10" to -200L, "2026-11" to 0L, "2026-12" to 700L), nets)
+    }
+
+    @Test fun losRetirosNoDejanElAhorroEnNegativo() = runBlocking {
+        suspend fun fails(block: suspend () -> Unit) = try {
+            block()
+            false
+        } catch (_: NotEnoughSavingsException) {
+            true
+        }
+        repo.saveSaving(Saving(amountCents = 50000, date = "2026-11-10"))
+        repo.saveSaving(Saving(amountCents = 73249, date = "2026-12-01", usdCents = 2000, rate = 366243))
+        // Otra tasa al retirar: los dólares cuadran igual, sin dejar restos en córdobas.
+        repo.saveSaving(Saving(amountCents = 73000, date = "2026-12-05", usdCents = 2000, rate = 365000, isWithdrawal = true))
+        repo.saveSaving(Saving(amountCents = 20000, date = "2026-12-06", isWithdrawal = true))
+        assertEquals(SavingsTotal(30000, 0), repo.savingsTotal.first())
+
+        assertTrue(fails { repo.saveSaving(Saving(amountCents = 30001, date = "2026-12-07", isWithdrawal = true)) })
+        assertTrue(fails { repo.saveSaving(Saving(amountCents = 366, date = "2026-12-07", usdCents = 10, rate = 366243, isWithdrawal = true)) })
+        assertTrue(fails { repo.deleteSaving(repo.savings(YearMonth.of(2026, 11)).first().single()) })
+        assertEquals(SavingsTotal(30000, 0), repo.savingsTotal.first())
+        assertFalse(fails { repo.saveSaving(Saving(amountCents = 30000, date = "2026-12-07", isWithdrawal = true)) })
+        assertEquals(SavingsTotal(0, 0), repo.savingsTotal.first())
     }
 
     @Test fun laTasaSeConsultaUnaVezPorMesYSirveSinConexion() = runBlocking {

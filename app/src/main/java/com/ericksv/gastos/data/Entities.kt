@@ -68,7 +68,10 @@ data class Recurring(
     @ColumnInfo(defaultValue = "0") val inUsd: Boolean = false,
 )
 
-/** Dinero que la persona apartó. No es un gasto: sale de lo que le sobró. Montos igual que en [Movement]. */
+/**
+ * Dinero que la persona apartó, o que sacó de lo apartado si [isWithdrawal]. No es un gasto ni un ingreso.
+ * Montos igual que en [Movement], siempre positivos.
+ */
 @Serializable
 @Entity(tableName = "savings", indices = [Index("date")])
 data class Saving(
@@ -78,7 +81,11 @@ data class Saving(
     val note: String = "",
     val usdCents: Long? = null,
     val rate: Long? = null,
+    @ColumnInfo(defaultValue = "0") val isWithdrawal: Boolean = false,
 )
+
+/** Lo ahorrado en todos los meses menos los retiros, cada moneda por su lado. */
+data class SavingsTotal(val cordobas: Long = 0, val dollars: Long = 0)
 
 /** Ingresos menos gastos de un mes (AAAA-MM). */
 data class MonthNet(val month: String, val net: Long)

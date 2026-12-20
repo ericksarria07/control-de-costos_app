@@ -29,6 +29,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -44,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -73,29 +75,34 @@ private fun freeColor() = if (isSystemInDarkTheme()) Color(0xFFFFB95C) else Colo
 @Composable
 fun SavingsScreen(state: UiState, vm: AppViewModel) {
     if (!state.loaded) return
-    // -1: cerrado, 0: nuevo, otro: id que se edita
+    // -1: cerrado, 0: nuevo ahorro, -2: nuevo retiro, otro: id que se edita
     var editing by rememberSaveable { mutableStateOf(-1L) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item { TotalCard(state) }
         item { MonthSwitcher(state.month, vm::moveMonth, Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
         item {
             Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 SavingsRing(state)
                 Breakdown(state)
-                Button({ editing = 0 }, Modifier.fillMaxWidth().padding(top = 20.dp)) {
-                    Text("Guardar dinero", Modifier.padding(vertical = 6.dp))
+                Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Button({ editing = 0 }, Modifier.weight(1f)) { Text("Guardar", Modifier.padding(vertical = 6.dp)) }
+                    OutlinedButton(
+                        { editing = -2 }, Modifier.weight(1f),
+                        enabled = state.savingsTotal.cordobas > 0 || state.savingsTotal.dollars > 0,
+                    ) { Text("Retirar", Modifier.padding(vertical = 6.dp)) }
                 }
             }
         }
         item { SectionTitle("Lo que te sobró en los últimos 6 meses") }
         item { HistoryBars(state.history, state.month, Modifier.padding(horizontal = 20.dp)) }
-        if (state.savings.isNotEmpty()) item { SectionTitle("Lo que guardaste este mes") }
+        if (state.savings.isNotEmpty()) item { SectionTitle("Movimientos de tu ahorro este mes") }
         items(state.savings, key = { it.id }) { item ->
             Row(
                 Modifier.fillMaxWidth().clickable { editing = item.id }.padding(horizontal = 20.dp, vertical = 12.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text(item.note.ifBlank { "Ahorro" }, style = MaterialTheme.typography.bodyLarge)
+                    Text(item.note.ifBlank { if (item.isWithdrawal) "Retiro" else "Ahorro" }, style = MaterialTheme.typography.bodyLarge)
                     Text(
                         LocalDate.parse(item.date).dayLabel(), style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -103,7 +110,11 @@ fun SavingsScreen(state: UiState, vm: AppViewModel) {
                 }
                 Column(horizontalAlignment = Alignment.End) {
                     val usd = item.usdCents
-                    Text(Money.format(usd ?: item.amountCents, usd != null), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        (if (item.isWithdrawal) "−" else "+") + Money.format(usd ?: item.amountCents, usd != null),
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (item.isWithdrawal) MaterialTheme.colorScheme.onSurface else savedColor(),
+                    )
                     if (usd != null) {
                         Text(
                             state.money(item.amountCents), style = MaterialTheme.typography.bodySmall,
@@ -115,7 +126,35 @@ fun SavingsScreen(state: UiState, vm: AppViewModel) {
         }
     }
     val current = state.savings.firstOrNull { it.id == editing }
-    if (editing == 0L || current != null) SavingDialog(state.month, current, vm) { editing = -1 }
+    if (editing == 0L || editing == -2L || current != null) {
+        SavingDialog(state, current, current?.isWithdrawal ?: (editing == -2L), vm) { editing = -1 }
+    }
+}
+
+/** Todo lo ahorrado, sin importar el mes que se esté viendo. */
+@Composable
+private fun TotalCard(state: UiState) {
+    val total = state.savingsTotal
+    val inCordobas = state.savingsInCordobas
+    val colors = if (isSystemInDarkTheme()) listOf(Color(0xFF14533F), Color(0xFF0B6B4A)) else listOf(Color(0xFF14533F), Color(0xFF0B7A54))
+    Column(
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
+            .background(Brush.linearGradient(colors), MaterialTheme.shapes.large).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("Total ahorrado", color = Color.White, style = MaterialTheme.typography.bodyMedium)
+        Text(
+            if (inCordobas != null) state.money(inCordobas) else "${state.money(total.cordobas)} y ${Money.format(total.dollars, true)}",
+            color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.displaySmall,
+        )
+        val detail = when {
+            total.dollars == 0L && total.cordobas == 0L -> "Toca Guardar para anotar tu primer ahorro"
+            total.dollars == 0L -> "Suma de todos los meses, menos tus retiros"
+            inCordobas == null -> "Conéctate a internet para sumar los dólares"
+            else -> "${state.money(total.cordobas)} en córdobas y ${Money.format(total.dollars, true)} al cambio oficial"
+        }
+        Text(detail, color = Color.White, style = MaterialTheme.typography.bodyMedium)
+    }
 }
 
 /** El anillo completo son los ingresos: lo guardado, lo que sobra sin guardar y, en gris, lo gastado. */
@@ -168,7 +207,9 @@ private fun SavingsRing(state: UiState) {
 private fun Breakdown(state: UiState) {
     val pending = SavingsShare.of(state.income, state.spent, state.saved).pendingCents
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        LegendRow(savedColor(), "Ya guardaste", state.money(state.saved))
+        LegendRow(
+            savedColor(), if (state.saved < 0) "Retiraste de tu ahorro" else "Ya guardaste", state.money(abs(state.saved)),
+        )
         LegendRow(freeColor(), "Te sobra sin guardar", state.money(pending))
         LegendRow(MaterialTheme.colorScheme.outlineVariant, "Gastaste", state.money(state.spent))
         if (state.saved > state.balance.coerceAtLeast(0)) {
@@ -242,11 +283,16 @@ private fun HistoryBars(history: List<MonthNet>, selected: YearMonth, modifier: 
 }
 
 @Composable
-private fun SavingDialog(month: YearMonth, item: Saving?, vm: AppViewModel, onDismiss: () -> Unit) {
+private fun SavingDialog(
+    state: UiState, item: Saving?, withdrawal: Boolean, vm: AppViewModel, onDismiss: () -> Unit,
+) {
     val date = rememberSaveable {
-        item?.date ?: LocalDate.now().let { if (YearMonth.from(it) == month) it else month.atEndOfMonth() }.toString()
+        item?.date ?: LocalDate.now().let { if (YearMonth.from(it) == state.month) it else state.month.atEndOfMonth() }.toString()
     }
-    var usd by rememberSaveable { mutableStateOf(item?.usdCents != null) }
+    var usd by rememberSaveable { mutableStateOf(
+            // Al retirar se empieza por la moneda en la que hay dinero.
+            if (item != null) item.usdCents != null else withdrawal && state.savingsTotal.cordobas == 0L,
+        ) }
     var amount by rememberSaveable { mutableStateOf(item?.let { Money.toInput(it.usdCents ?: it.amountCents) }.orEmpty()) }
     var rateText by rememberSaveable { mutableStateOf(item?.rate?.let(Exchange::toInput).orEmpty()) }
     var rateHint by rememberSaveable { mutableStateOf("") }
@@ -269,8 +315,14 @@ private fun SavingDialog(month: YearMonth, item: Saving?, vm: AppViewModel, onDi
     val rate = Exchange.parse(rateText)
     val cents = if (usd) rate?.let { Exchange.toCordobas(typed, it) } else typed.takeIf { it > 0 }
 
+    // Al editar un retiro, su propio monto vuelve a estar disponible.
+    val own = item?.takeIf { it.isWithdrawal && (it.usdCents != null) == usd }?.let { it.usdCents ?: it.amountCents } ?: 0
+    val available = (if (usd) state.savingsTotal.dollars else state.savingsTotal.cordobas) + own
+    val tooMuch = withdrawal && typed > available
+    val name = if (withdrawal) "retiro" else "ahorro"
+
     if (askDelete && item != null) {
-        ConfirmDialog("¿Borrar este ahorro?", "No se puede deshacer.", "Borrar", { askDelete = false }) {
+        ConfirmDialog("¿Borrar este $name?", "No se puede deshacer.", "Borrar", { askDelete = false }) {
             vm.deleteSaving(item)
             onDismiss()
         }
@@ -280,15 +332,25 @@ private fun SavingDialog(month: YearMonth, item: Saving?, vm: AppViewModel, onDi
         onDismissRequest = onDismiss,
         modifier = Modifier.safeDrawingPadding(),
         properties = DialogProperties(decorFitsSystemWindows = false),
-        title = { Text(if (item == null) "Guardar dinero" else "Editar ahorro") },
+        title = {
+            Text(if (item != null) "Editar $name" else if (withdrawal) "Retirar de tu ahorro" else "Guardar dinero")
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Anota lo que apartaste. No cuenta como gasto. Fecha: ${LocalDate.parse(date).fullLabel()}.",
+                    (if (withdrawal) "Si vas a gastar este dinero, anótalo también como gasto." else "Anota lo que apartaste. No cuenta como gasto.") +
+                        " Fecha: ${LocalDate.parse(date).fullLabel()}.",
                     style = MaterialTheme.typography.bodyMedium,
                 )
                 CurrencyToggle(usd) { usd = it }
                 AmountField(amount, { amount = it }, "Monto", usd = usd)
+                if (withdrawal) {
+                    Text(
+                        (if (tooMuch) "No te alcanza. " else "") + "Tienes ${Money.format(available, usd)} ahorrado en esta moneda.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (tooMuch) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 if (usd) {
                     OutlinedTextField(
                         rateText, { rateText = it.take(9); rateHint = "Tasa escrita por ti" }, Modifier.fillMaxWidth(),
@@ -304,18 +366,19 @@ private fun SavingDialog(month: YearMonth, item: Saving?, vm: AppViewModel, onDi
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
                 if (item != null) {
-                    TextButton({ askDelete = true }) { Text("Borrar ahorro", color = MaterialTheme.colorScheme.error) }
+                    TextButton({ askDelete = true }) { Text("Borrar $name", color = MaterialTheme.colorScheme.error) }
                 }
             }
         },
         confirmButton = {
             TextButton(
-                enabled = cents != null,
+                enabled = cents != null && !tooMuch,
                 onClick = {
                     vm.saveSaving(
                         Saving(
                             item?.id ?: 0, cents ?: 0, date, note.trim(),
                             usdCents = if (usd) typed else null, rate = if (usd) rate else null,
+                            isWithdrawal = withdrawal,
                         ),
                     )
                     onDismiss()

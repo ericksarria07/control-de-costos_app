@@ -56,6 +56,9 @@ interface GastosDao {
     )
     fun monthNets(from: String, to: String): Flow<List<MonthNet>>
 
+    @Query(SAVINGS_TOTAL) fun savingsTotalFlow(): Flow<SavingsTotal>
+    @Query(SAVINGS_TOTAL) suspend fun savingsTotal(): SavingsTotal
+
     @Query("SELECT * FROM savings ORDER BY id") suspend fun allSavings(): List<Saving>
     @Insert suspend fun insert(item: Saving): Long
     @Insert suspend fun insertSavings(items: List<Saving>)
@@ -96,12 +99,21 @@ interface GastosDao {
     @Query("DELETE FROM movements") suspend fun clearMovements()
     @Query("DELETE FROM recurring") suspend fun clearRecurring()
     @Query("DELETE FROM categories") suspend fun clearCategories()
+
+    private companion object {
+        const val SAVINGS_TOTAL =
+            "SELECT COALESCE(SUM(CASE WHEN usdCents IS NOT NULL THEN 0 WHEN isWithdrawal THEN -amountCents ELSE amountCents END), 0) " +
+            "AS cordobas, COALESCE(SUM(CASE WHEN usdCents IS NULL THEN 0 WHEN isWithdrawal THEN -usdCents ELSE usdCents END), 0) " +
+            "AS dollars FROM savings"
+    }
 }
 
 @Database(
     entities = [Category::class, Movement::class, Recurring::class, Rate::class, Saving::class],
-    version = 3,
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    version = 4,
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
+    ],
 )
 abstract class GastosDatabase : RoomDatabase() {
     abstract fun dao(): GastosDao

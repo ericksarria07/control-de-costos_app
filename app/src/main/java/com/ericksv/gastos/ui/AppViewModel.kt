@@ -14,11 +14,14 @@ import com.ericksv.gastos.data.Category
 import com.ericksv.gastos.data.InvalidBackupException
 import com.ericksv.gastos.data.MonthNet
 import com.ericksv.gastos.data.Movement
+import com.ericksv.gastos.data.NotEnoughSavingsException
 import com.ericksv.gastos.data.Rate
 import com.ericksv.gastos.data.Recurring
 import com.ericksv.gastos.data.Repository
 import com.ericksv.gastos.data.Saving
+import com.ericksv.gastos.data.SavingsTotal
 import com.ericksv.gastos.domain.BudgetLevel
+import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -44,12 +47,19 @@ data class UiState(
     val rate: Rate? = null,
     val savings: List<Saving> = emptyList(),
     val history: List<MonthNet> = emptyList(),
+    val savingsTotal: SavingsTotal = SavingsTotal(),
     val loaded: Boolean = false,
 ) {
     val income = movements.filter { it.isIncome }.sumOf { it.amountCents }
     val spent = movements.filter { !it.isIncome }.sumOf { it.amountCents }
     val balance = income - spent
-    val saved = savings.sumOf { it.amountCents }
+
+    /** Guardado menos retirado en el mes; puede ser negativo. */
+    val saved = savings.sumOf { if (it.isWithdrawal) -it.amountCents else it.amountCents }
+
+    /** Todo el ahorro en córdobas, con el dólar a la tasa de hoy. Null si hay dólares y no se conoce la tasa. */
+    val savingsInCordobas: Long? = if (savingsTotal.dollars == 0L) savingsTotal.cordobas
+    else rate?.let { Exchange.toCordobas(savingsTotal.dollars, it.value) }?.plus(savingsTotal.cordobas)
     private val dollars = movements.filter { it.usdCents != null }
     val hasDollars = dollars.isNotEmpty()
     val dollarBalance = dollars.sumOf { (it.usdCents ?: 0) * if (it.isIncome) 1 else -1 }
@@ -67,8 +77,10 @@ class AppViewModel(private val repo: Repository) : ViewModel() {
 
     @OptIn(ExperimentalCoroutinesApi::class)
     private val monthState = month.flatMapLatest { m ->
-        combine(repo.movements(m), repo.savings(m), repo.monthNets(m, HISTORY_MONTHS)) { movements, savings, history ->
-            UiState(m, movements, savings = savings, history = history)
+        combine(
+            repo.movements(m), repo.savings(m), repo.monthNets(m, HISTORY_MONTHS), repo.savingsTotal,
+        ) { movements, savings, history, total ->
+            UiState(m, movements, savings = savings, history = history, savingsTotal = total)
         }
     }
 
@@ -127,12 +139,12 @@ class AppViewModel(private val repo: Repository) : ViewModel() {
 
     fun saveSaving(item: Saving) = launchSafely {
         repo.saveSaving(item)
-        say("Ahorro guardado")
+        say(if (item.isWithdrawal) "Retiro guardado" else "Ahorro guardado")
     }
 
     fun deleteSaving(item: Saving) = launchSafely {
         repo.deleteSaving(item)
-        say("Ahorro borrado")
+        say(if (item.isWithdrawal) "Retiro borrado" else "Ahorro borrado")
     }
 
     fun setBudget(item: Category, cents: Long?) = launchSafely { repo.saveCategory(item.copy(budgetCents = cents)) }
@@ -187,6 +199,8 @@ class AppViewModel(private val repo: Repository) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: InvalidBackupException) {
+                say(e.message.orEmpty())
+            } catch (e: NotEnoughSavingsException) {
                 say(e.message.orEmpty())
             } catch (_: Exception) {
                 onFailed()
