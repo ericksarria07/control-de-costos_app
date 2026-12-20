@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- Solo para consultar la tasa del Banco Central. Los datos solo salen en la copia cifrada de Android. -->
+    <!-- Para consultar la tasa del Banco Central y, si la persona inicia sesión, guardar copias en su Google Drive. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
     <application

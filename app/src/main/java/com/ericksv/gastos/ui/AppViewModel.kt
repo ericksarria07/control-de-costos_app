@@ -1,6 +1,8 @@
 package com.ericksv.gastos.ui
 
+import android.app.PendingIntent
 import android.content.ContentResolver
+import android.content.Intent
 import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
@@ -8,11 +10,16 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ericksv.gastos.GastosApp
+import com.ericksv.gastos.data.AccountCopies
+import com.ericksv.gastos.data.AccountException
 import com.ericksv.gastos.data.Backup
 import com.ericksv.gastos.data.BackupFormat
 import com.ericksv.gastos.data.Category
+import com.ericksv.gastos.data.CopyProblem
 import com.ericksv.gastos.data.CopyStatus
+import com.ericksv.gastos.data.CopyWorker
 import com.ericksv.gastos.data.CurrencyExchange
+import com.ericksv.gastos.data.GoogleAccess
 import com.ericksv.gastos.data.InvalidBackupException
 import com.ericksv.gastos.data.MonthNet
 import com.ericksv.gastos.data.Movement
@@ -26,6 +33,7 @@ import com.ericksv.gastos.domain.BudgetLevel
 import com.ericksv.gastos.domain.CopyReminder
 import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
+import com.ericksv.gastos.domain.RemoteCopy
 import com.ericksv.gastos.domain.Search
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -90,7 +98,10 @@ data class SearchItem(
 /** [due]: lleva demasiado tiempo sin hacerse. */
 data class CopyInfo(val last: LocalDate? = null, val due: Boolean = false)
 
-class AppViewModel(private val repo: Repository, private val copyStatus: CopyStatus) : ViewModel() {
+class AppViewModel(
+    private val repo: Repository, private val copyStatus: CopyStatus,
+    private val accountCopies: AccountCopies, private val google: () -> GoogleAccess, private val stopCopies: () -> Unit,
+) : ViewModel() {
     private val month = MutableStateFlow(YearMonth.now())
     private val today = MutableStateFlow(LocalDate.now())
 
@@ -130,20 +141,97 @@ class AppViewModel(private val repo: Repository, private val copyStatus: CopySta
     /** Copia ya validada, a la espera de que la persona confirme. */
     val pendingRestore = MutableStateFlow<Backup?>(null)
 
-    /** Copia automática de Android. */
+    /** Última copia de Android, y si ninguna de las dos automáticas se ha hecho en mucho tiempo. */
     val copy = MutableStateFlow(CopyInfo())
+    val account = copyStatus.account
+
+    /** Mientras se habla con Google, los botones de la cuenta se desactivan. */
+    val accountBusy = MutableStateFlow(false)
+
+    /** Copias de la cuenta para elegir cuál recuperar; null si no se está eligiendo. */
+    val accountList = MutableStateFlow<List<RemoteCopy>?>(null)
+    private var restoringFromAccount = false
+
+    fun signIn(open: (PendingIntent) -> Unit) = withAccount {
+        when (val start = google().start()) {
+            is GoogleAccess.Start.Ask -> open(start.window)
+            is GoogleAccess.Start.Ready -> connect(start.token)
+        }
+    }
+
+    fun signInAnswered(answer: Intent?) = withAccount {
+        val token = google().finish(answer)
+        if (token == null) say("No se inició sesión") else connect(token)
+    }
+
+    private suspend fun connect(token: String) {
+        accountCopies.connect(token)
+        if (!account.value.mustChoose) saveToAccountNow()
+    }
+
+    private suspend fun saveToAccountNow() {
+        accountCopies.save()
+        refreshCopyInfo()
+        say("Copia guardada en tu cuenta")
+    }
+
+    fun saveToAccount() = withAccount { saveToAccountNow() }
+
+    /** Se queda con lo del teléfono. Las copias anteriores de la cuenta no se borran. */
+    fun keepPhone() = withAccount {
+        accountCopies.chosen()
+        saveToAccountNow()
+    }
+
+    fun signOut() {
+        stopCopies()
+        accountCopies.signOut()
+    }
+
+    fun openAccountList() = withAccount {
+        val copies = accountCopies.list()
+        if (copies.isEmpty()) say("Tu cuenta no tiene copias") else accountList.value = copies
+    }
+
+    fun closeAccountList() { accountList.value = null }
+
+    fun readFromAccount(item: RemoteCopy) = withAccount {
+        accountList.value = null
+        pendingRestore.value = accountCopies.read(item)
+        restoringFromAccount = true
+    }
+
+    private fun withAccount(block: suspend () -> Unit) {
+        if (accountBusy.value) return
+        accountBusy.value = true
+        launchSafely {
+            try {
+                block()
+            } catch (e: AccountException) {
+                say(e.problem.message())
+            } catch (_: IOException) {
+                say(CopyProblem.WAITING.message())
+            } finally {
+                accountBusy.value = false
+            }
+        }
+    }
+
+    private suspend fun refreshCopyInfo() {
+        val now = LocalDate.now()
+        copy.value = withContext(Dispatchers.IO) {
+            val last = copyStatus.last
+            val newest = listOfNotNull(last, account.value.savedAt?.let(::localDate)).maxOrNull()
+            CopyInfo(last, CopyReminder.isDue(newest, copyStatus.since(now), now))
+        }
+    }
 
     /** Se llama cada vez que la app vuelve a primer plano. */
     fun onAppOpened() {
         val now = LocalDate.now()
         if (month.value == YearMonth.from(today.value)) month.value = YearMonth.from(now)
         today.value = now
-        launchSafely {
-            copy.value = withContext(Dispatchers.IO) {
-                val last = copyStatus.last
-                CopyInfo(last, CopyReminder.isDue(last, copyStatus.since(now), now))
-            }
-        }
+        launchSafely { refreshCopyInfo() }
         launchSafely { repo.officialRate(now) }
         launchSafely {
             val created = repo.generateRecurring()
@@ -233,6 +321,7 @@ class AppViewModel(private val repo: Repository, private val copyStatus: CopySta
     }
 
     fun readBackup(resolver: ContentResolver, uri: Uri) = launchSafely {
+        restoringFromAccount = false
         pendingRestore.value = withContext(Dispatchers.IO) {
             val stream = resolver.openInputStream(uri) ?: throw IOException("Sin acceso al archivo")
             BackupFormat.decode(stream.use { it.readBytes().decodeToString() })
@@ -243,6 +332,7 @@ class AppViewModel(private val repo: Repository, private val copyStatus: CopySta
 
     fun restore(backup: Backup) = launchSafely {
         repo.restore(backup)
+        if (restoringFromAccount) accountCopies.chosen()
         say("Copia restaurada")
     }
 
@@ -271,7 +361,7 @@ class AppViewModel(private val repo: Repository, private val copyStatus: CopySta
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as GastosApp
-                AppViewModel(app.repository, app.copyStatus)
+                AppViewModel(app.repository, app.copyStatus, app.accountCopies, { app.google }) { CopyWorker.cancel(app) }
             }
         }
     }
