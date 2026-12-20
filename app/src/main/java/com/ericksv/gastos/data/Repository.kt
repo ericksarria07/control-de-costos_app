@@ -34,6 +34,10 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
     /** La tasa guardada más cercana a [date], que se actualiza sola al descargar otra. */
     fun rate(date: LocalDate): Flow<Rate?> = dao.nearestRateFlow(date.toString())
 
+    /** Avisa al empezar y cada vez que cambia algo que entra en las copias. */
+    val changes: Flow<Set<String>> =
+        db.invalidationTracker.createFlow("categories", "movements", "recurring", "savings", "exchanges")
+
     suspend fun savedRate(date: LocalDate): Rate? = dao.nearestRate(date.toString())
 
     /** Tasa oficial del día. Sin conexión devuelve la más cercana guardada, o null si no hay ninguna. */

@@ -65,8 +65,8 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimit
             item {
                 SectionTitle("Tasa del dólar")
                 Text(
-                    "Es la oficial del Banco Central de Nicaragua. La app solo usa internet para consultarla, " +
-                        "sin enviar tus movimientos.",
+                    "Es la oficial del Banco Central de Nicaragua. Para consultarla no se envía ninguno de " +
+                        "tus movimientos.",
                     Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -74,23 +74,21 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimit
                 SettingRow("Límites mensuales", onLimits)
                 SectionTitle("Copia de seguridad")
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    AccountSection(vm)
                     Text(
-                        copy.last?.let { "Última copia automática: ${it.dayLabel().replaceFirstChar(Char::lowercase)}" }
-                            ?: "Todavía no se ha hecho ninguna copia automática",
-                        style = MaterialTheme.typography.titleMedium,
+                        copy.last?.let { "Copia de Android: ${it.dayLabel().replaceFirstChar(Char::lowercase)}" }
+                            ?: "Copia de Android: todavía ninguna",
+                        Modifier.padding(top = 20.dp), style = MaterialTheme.typography.titleMedium,
                     )
                     Explanation(
-                        "Android guarda tus datos cifrados en tu cuenta de Google, más o menos una vez al día y con Wi-Fi. " +
-                            "Vuelven solos si reinstalas la app o cambias de teléfono. Para que funcione, el teléfono " +
-                            "necesita bloqueo de pantalla y la copia de Google activada.",
+                        "Es un respaldo aparte, aunque no inicies sesión. Android guarda tus datos cifrados más o menos una " +
+                            "vez al día y vuelven solos al reinstalar la app. El teléfono necesita bloqueo de pantalla y la " +
+                            "copia de Google activada.",
                     )
                     SecondaryButton({ openBackupSettings(context) }) { Text("Revisar en el teléfono") }
-                    Explanation(
-                        "Google solo conserva la última. Guarda también una copia en un archivo de vez en cuando, para " +
-                            "poder volver a una fecha anterior. Ese archivo no lleva contraseña.",
-                        Modifier.padding(top = 12.dp),
-                    )
-                    Button({ export.launch("gastos-copia-${LocalDate.now()}.json") }) { Text("Guardar una copia") }
+                    Text("Copia en un archivo", Modifier.padding(top = 20.dp), style = MaterialTheme.typography.titleMedium)
+                    Explanation("La guardas tú donde quieras. El archivo no lleva contraseña.")
+                    SecondaryButton({ export.launch("gastos-copia-${LocalDate.now()}.json") }) { Text("Guardar una copia") }
                     SecondaryButton({ open.launch(arrayOf("*/*")) }) { Text("Restaurar una copia") }
                 }
             }
