@@ -23,7 +23,6 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -127,6 +126,7 @@ fun MovementScreen(id: Long, state: UiState, vm: AppViewModel, onClose: () -> Un
             Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            HeroAmountField(amount, { amount = it }, inUsd, Modifier.focusRequester(focus), showError = tried)
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 listOf("Gasto" to false, "Ingreso" to true).forEachIndexed { index, (label, value) ->
                     SegmentedButton(
@@ -137,9 +137,6 @@ fun MovementScreen(id: Long, state: UiState, vm: AppViewModel, onClose: () -> Un
                 }
             }
             CurrencyToggle(inUsd) { inUsd = it }
-            AmountField(
-                amount, { amount = it }, "Monto", Modifier.focusRequester(focus), usd = inUsd, showError = tried,
-            )
             if (inUsd) {
                 val hint = when {
                     rateEdited && rate == null -> "Escribe una tasa válida, por ejemplo 36.62"
@@ -170,7 +167,7 @@ fun MovementScreen(id: Long, state: UiState, vm: AppViewModel, onClose: () -> Un
                 state.categories.filter { it.isIncome == isIncome && (!it.archived || it.id == original?.categoryId) },
                 categoryId, missing = tried && categoryId == 0L,
             ) { categoryId = it }
-            OutlinedButton({ pickDate = true }, Modifier.fillMaxWidth()) {
+            SecondaryButton({ pickDate = true }, Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.DateRange, null, Modifier.padding(end = 8.dp))
                 Text(LocalDate.parse(date).let { if (it == LocalDate.now()) "Hoy, ${it.fullLabel()}" else it.fullLabel() })
             }

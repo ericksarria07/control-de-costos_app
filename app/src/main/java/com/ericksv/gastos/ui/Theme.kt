@@ -1,46 +1,90 @@
 package com.ericksv.gastos.ui
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 
-private val Light = lightColorScheme(
-    primary = Color(0xFF14533F), onPrimary = Color.White,
-    primaryContainer = Color(0xFFCFE8DB), onPrimaryContainer = Color(0xFF06291D),
-    secondary = Color(0xFF4A6358), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFD5E6DC), onSecondaryContainer = Color(0xFF10251B),
-    tertiary = Color(0xFF865300), onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFFFDDB3), onTertiaryContainer = Color(0xFF2B1700),
-    error = Color(0xFFB3261E), onError = Color.White,
-    background = Color(0xFFF6F8F5), onBackground = Color(0xFF181D1A),
-    surface = Color(0xFFF6F8F5), onSurface = Color(0xFF181D1A),
-    surfaceVariant = Color(0xFFDDE5DF), onSurfaceVariant = Color(0xFF47524C),
-    outline = Color(0xFF727D76), outlineVariant = Color(0xFFC5CEC8),
-    surfaceContainerLowest = Color.White, surfaceContainerLow = Color(0xFFF0F4F0),
-    surfaceContainer = Color(0xFFEAEFEA), surfaceContainerHigh = Color(0xFFE4EAE5),
-    surfaceContainerHighest = Color(0xFFDEE5E0),
+/**
+ * Colores con significado: el negro es lo que salió y el azul lo que sigue siendo tuyo.
+ * El rojo (colorScheme.error) se reserva para límites superados, faltantes, errores y borrar.
+ */
+data class AppColors(
+    val spent: Color,
+    val yours: Color,
+    /** Nunca lleva texto: siempre acompaña a una cifra. */
+    val soft: Color,
+    val panel: Color,
+    /** Barras que acompañan a la principal. */
+    val muted: Color,
+    /** Bloque de color con texto blanco encima. */
+    val block: Color,
 )
 
-private val Dark = darkColorScheme(
-    primary = Color(0xFF93D5B7), onPrimary = Color(0xFF00382A),
-    primaryContainer = Color(0xFF14533F), onPrimaryContainer = Color(0xFFCFE8DB),
-    secondary = Color(0xFFB4CCBF), onSecondary = Color(0xFF20352B),
-    secondaryContainer = Color(0xFF364C41), onSecondaryContainer = Color(0xFFD5E6DC),
-    tertiary = Color(0xFFFFB95C), onTertiary = Color(0xFF472A00),
-    tertiaryContainer = Color(0xFF653E00), onTertiaryContainer = Color(0xFFFFDDB3),
-    error = Color(0xFFFFB4AB), onError = Color(0xFF690005),
-    background = Color(0xFF101512), onBackground = Color(0xFFDFE4DF),
-    surface = Color(0xFF101512), onSurface = Color(0xFFDFE4DF),
-    surfaceVariant = Color(0xFF3F4943), onSurfaceVariant = Color(0xFFBFC9C2),
-    outline = Color(0xFF89938C), outlineVariant = Color(0xFF3F4943),
-    surfaceContainerLowest = Color(0xFF0B0F0D), surfaceContainerLow = Color(0xFF181D1A),
-    surfaceContainer = Color(0xFF1C211E), surfaceContainerHigh = Color(0xFF262B28),
-    surfaceContainerHighest = Color(0xFF313633),
-)
+object Palette {
+    private val ElectricBlue = Color(0xFF1447E6)
+
+    val lightColors = AppColors(
+        spent = Color.Black, yours = ElectricBlue, soft = Color(0xFF9DBBFF), panel = Color(0xFFEEF3FF),
+        muted = Color(0xFFB4C0D8), block = ElectricBlue,
+    )
+    val darkColors = AppColors(
+        spent = Color(0xFFF0F4FF), yours = Color(0xFF4D82FF), soft = Color(0xFF23458F), panel = Color(0xFF0B1426),
+        muted = Color(0xFF3F4E6E), block = ElectricBlue,
+    )
+
+    val light: ColorScheme = lightColorScheme(
+        primary = Color.Black, onPrimary = Color.White,
+        primaryContainer = Color(0xFFEEF3FF), onPrimaryContainer = Color.Black,
+        // Opción elegida en botones y etiquetas.
+        secondary = Color.Black, onSecondary = Color.White,
+        secondaryContainer = Color.Black, onSecondaryContainer = Color.White,
+        tertiary = Color.Black, onTertiary = Color.White,
+        error = Color(0xFFC4232F), onError = Color.White,
+        background = Color.White, onBackground = Color.Black,
+        surface = Color.White, onSurface = Color.Black,
+        surfaceVariant = Color(0xFFEEF3FF), onSurfaceVariant = Color(0xFF55617A),
+        surfaceTint = Color.White,
+        outline = Color(0xFF76829B), outlineVariant = Color(0xFFD3DCEE),
+        inverseSurface = Color.Black, inverseOnSurface = Color.White,
+        surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White,
+        surfaceContainer = Color.White, surfaceContainerHigh = Color.White,
+        surfaceContainerHighest = Color(0xFFEEF3FF),
+    )
+    val dark: ColorScheme = darkColorScheme(
+        primary = Color.White, onPrimary = Color.Black,
+        primaryContainer = Color(0xFF0B1426), onPrimaryContainer = Color.White,
+        secondary = Color.White, onSecondary = Color.Black,
+        secondaryContainer = Color.White, onSecondaryContainer = Color.Black,
+        tertiary = Color.White, onTertiary = Color.Black,
+        error = Color(0xFFFF8A8F), onError = Color.Black,
+        background = Color.Black, onBackground = Color.White,
+        surface = Color.Black, onSurface = Color.White,
+        surfaceVariant = Color(0xFF0B1426), onSurfaceVariant = Color(0xFF98A4BC),
+        surfaceTint = Color.Black,
+        outline = Color(0xFF6F7C97), outlineVariant = Color(0xFF26324A),
+        inverseSurface = Color(0xFFE6ECFA), inverseOnSurface = Color.Black,
+        surfaceContainerLowest = Color.Black, surfaceContainerLow = Color(0xFF0B1426),
+        surfaceContainer = Color(0xFF0B1426), surfaceContainerHigh = Color(0xFF0B1426),
+        surfaceContainerHighest = Color(0xFF16223B),
+    )
+}
+
+private val LocalAppColors = staticCompositionLocalOf { Palette.lightColors }
+
+val appColors: AppColors
+    @Composable @ReadOnlyComposable get() = LocalAppColors.current
 
 @Composable
-fun GastosTheme(content: @Composable () -> Unit) =
-    MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
+fun GastosTheme(content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    CompositionLocalProvider(LocalAppColors provides if (dark) Palette.darkColors else Palette.lightColors) {
+        MaterialTheme(if (dark) Palette.dark else Palette.light, typography = GastosTypography, content = content)
+    }
+}

@@ -1,20 +1,30 @@
 package com.ericksv.gastos.ui
 
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -22,11 +32,23 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ericksv.gastos.domain.BudgetLevel
 import com.ericksv.gastos.domain.Budgets
 import com.ericksv.gastos.domain.Money
@@ -51,44 +73,68 @@ fun LocalDate.dayLabel() = when (this) {
     else -> format(dayFormat).capitalized()
 }
 
+/** Mes como título a la izquierda y flechas a la derecha. [actions] agrega botones después de las flechas. */
 @Composable
-fun MonthSwitcher(month: YearMonth, onMove: (Long) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+fun MonthSwitcher(
+    month: YearMonth, onMove: (Long) -> Unit, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {},
+) {
+    Row(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(month.label(), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
         IconButton({ onMove(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mes anterior") }
-        Text(
-            month.label(), Modifier.weight(1f), textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.titleMedium,
-        )
         IconButton({ onMove(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mes siguiente") }
+        actions()
+    }
+}
+
+/** Monto grande en una sola línea: se reduce si no cabe, nunca se corta. */
+@Composable
+fun BigAmount(
+    text: String, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurface,
+    style: TextStyle = MaterialTheme.typography.displaySmall,
+) = BasicText(
+    text, modifier, style = style.copy(color = color), maxLines = 1, softWrap = false,
+    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = style.fontSize, stepSize = 1.sp),
+)
+
+/** Barra gruesa: en negro lo que salió y el resto del color de [rest]. */
+@Composable
+fun SpentBar(fraction: Float, rest: Color, modifier: Modifier = Modifier, spent: Color = appColors.spent, height: Dp = 10.dp) {
+    Canvas(modifier.fillMaxWidth().height(height)) {
+        val gap = 3.dp.toPx()
+        val radius = CornerRadius(minOf(size.height / 2, 6.dp.toPx()))
+        val cut = size.width * fraction.coerceIn(0f, 1f)
+        if (cut > 0f) drawRoundRect(spent, size = Size(cut, size.height), cornerRadius = radius)
+        val start = if (cut > 0f) cut + gap else 0f
+        if (start < size.width) drawRoundRect(rest, Offset(start, 0f), Size(size.width - start, size.height), radius)
     }
 }
 
 @Composable
 fun BudgetBar(name: String, spent: Long, limit: Long, money: (Long) -> String, modifier: Modifier = Modifier) {
     val level = Budgets.level(spent, limit)
-    val color = when (level) {
-        BudgetLevel.OK -> MaterialTheme.colorScheme.primary
-        BudgetLevel.NEAR -> MaterialTheme.colorScheme.tertiary
-        BudgetLevel.OVER -> MaterialTheme.colorScheme.error
-    }
+    val over = level == BudgetLevel.OVER
+    val alert = MaterialTheme.colorScheme.error
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-            Text("${Budgets.percent(spent, limit)} %", color = color, style = MaterialTheme.typography.titleSmall)
+            Text(
+                "${Budgets.percent(spent, limit)} %", style = MaterialTheme.typography.titleMedium,
+                color = if (over) alert else MaterialTheme.colorScheme.onSurface,
+            )
         }
-        LinearProgressIndicator(
-            progress = { (spent.toFloat() / limit).coerceIn(0f, 1f) },
-            modifier = Modifier.fillMaxWidth(), color = color,
-            trackColor = MaterialTheme.colorScheme.surfaceVariant, drawStopIndicator = {},
+        SpentBar(
+            spent.toFloat() / limit, rest = appColors.soft, spent = if (over) alert else appColors.spent,
+            modifier = Modifier.clearAndSetSemantics {},
         )
         val left = when {
             spent > limit -> "Te pasaste por ${money(spent - limit)}"
             spent == limit -> "Llegaste al límite"
+            level == BudgetLevel.NEAR -> "Cerca del límite: te quedan ${money(limit - spent)}"
             else -> "Te quedan ${money(limit - spent)}"
         }
         Text(
-            "${money(spent)} de ${money(limit)}. $left",
-            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            "${money(spent)} de ${money(limit)}. $left", style = MaterialTheme.typography.bodySmall,
+            color = if (over) alert else MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
 }
@@ -110,6 +156,64 @@ fun AmountField(
         textStyle = MaterialTheme.typography.headlineSmall,
     )
 }
+
+/** Monto protagonista, sin caja. La letra se reduce según el ancho real para que siempre quepa. */
+@Composable
+fun HeroAmountField(
+    text: String, onChange: (String) -> Unit, usd: Boolean, modifier: Modifier = Modifier, showError: Boolean = false,
+) {
+    val cents = Money.parse(text)
+    val error = (cents == null || cents == 0L) && (showError || text.isNotBlank() && text != "0")
+    val symbol = if (usd) "US$" else "C$"
+    val full = MaterialTheme.typography.displaySmall.copy(
+        fontSize = 56.sp, lineHeight = 60.sp, color = MaterialTheme.colorScheme.onSurface,
+    )
+    val measurer = rememberTextMeasurer()
+    val wanted = remember(text, symbol, full, measurer) { measurer.measure(symbol + text, full, maxLines = 1).size.width }
+    val hint = MaterialTheme.colorScheme.onSurfaceVariant
+    Column(modifier.fillMaxWidth()) {
+        BoxWithConstraints {
+            // Se deja un pequeño margen para el cursor.
+            val scale = (constraints.maxWidth * 0.97f / wanted).coerceAtMost(1f)
+            val style = full.copy(fontSize = full.fontSize * scale)
+            BasicTextField(
+                text, { onChange(it.take(16)) }, Modifier.fillMaxWidth().semantics { contentDescription = "Monto" },
+                singleLine = true, textStyle = style, cursorBrush = SolidColor(appColors.yours),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                decorationBox = { field ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(symbol, style = style, color = if (text.isEmpty()) hint else style.color)
+                        Box {
+                            if (text.isEmpty()) Text("0", style = style, color = hint)
+                            field()
+                        }
+                    }
+                },
+            )
+        }
+        val preview = cents?.takeIf { it > 0 }?.let { Money.format(it, usd) }
+        val message = when {
+            error -> "Escribe un monto mayor que cero"
+            // Solo se muestra si aporta algo, como los separadores de miles.
+            preview != null && preview != symbol + text -> preview
+            else -> "Monto"
+        }
+        Text(
+            message, style = MaterialTheme.typography.bodySmall,
+            color = if (error) MaterialTheme.colorScheme.error else hint,
+        )
+    }
+}
+
+@Composable
+fun SecondaryButton(
+    onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, content: @Composable RowScope.() -> Unit,
+) = OutlinedButton(
+    onClick, modifier, enabled,
+    colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.onSurface),
+    border = BorderStroke(1.dp, if (enabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant),
+    content = content,
+)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

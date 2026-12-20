@@ -20,7 +20,6 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,7 +72,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit) {
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Button({ export.launch("gastos-copia-${LocalDate.now()}.json") }) { Text("Guardar una copia") }
-                    OutlinedButton({ open.launch(arrayOf("*/*")) }) { Text("Restaurar una copia") }
+                    SecondaryButton({ open.launch(arrayOf("*/*")) }) { Text("Restaurar una copia") }
                 }
             }
             listOf("Categorías de gasto" to false, "Categorías de ingreso" to true).forEach { (title, income) ->

@@ -9,8 +9,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -24,27 +25,33 @@ fun SummaryScreen(state: UiState, onMove: (Long) -> Unit) {
     if (!state.loaded) return
     val rows = state.spentByCategory.entries.sortedByDescending { it.value }
     val max = rows.firstOrNull()?.value ?: 1
-    LazyColumn(
-        Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp),
-    ) {
-        item { MonthSwitcher(state.month, onMove) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item { MonthSwitcher(state.month, onMove, Modifier.padding(start = 20.dp, end = 8.dp)) }
         item {
-            Column {
-                Text("Gastaste en total", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(state.money(state.spent), style = MaterialTheme.typography.displaySmall)
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 12.dp)) {
+                Text("Gastaste", style = MaterialTheme.typography.bodyLarge)
+                BigAmount(state.money(state.spent), Modifier.fillMaxWidth())
             }
         }
-        if (rows.isEmpty()) item { EmptyNote("Sin gastos este mes", "Aquí verás en qué se va tu dinero.") }
-        items(rows, key = { it.key }) { (id, cents) ->
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        if (rows.isEmpty()) {
+            item {
+                Column(Modifier.padding(horizontal = 20.dp)) {
+                    EmptyNote("Sin gastos este mes", "Aquí verás en qué se va tu dinero.")
+                }
+            }
+        }
+        itemsIndexed(rows, key = { _, row -> row.key }) { index, (id, cents) ->
+            Column(
+                Modifier.padding(horizontal = 20.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(state.names[id].orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                     Text(state.money(cents), style = MaterialTheme.typography.titleMedium)
                 }
+                // Solo la categoría con más gasto va en negro.
                 Box(
-                    Modifier.fillMaxWidth((cents.toFloat() / max).coerceAtLeast(0.01f)).height(12.dp)
-                        .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)),
+                    Modifier.fillMaxWidth((cents.toFloat() / max).coerceAtLeast(0.02f)).height(20.dp)
+                        .background(if (index == 0) appColors.spent else appColors.muted, RoundedCornerShape(6.dp)),
                 )
                 val share = (cents * 100.0 / state.spent).roundToInt()
                 Text(

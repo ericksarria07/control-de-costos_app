@@ -1,5 +1,8 @@
 package com.ericksv.gastos.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,17 +18,23 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.ericksv.gastos.data.Movement
 import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
 import java.time.LocalDate
+import kotlin.math.abs
 
 @Composable
 fun HomeScreen(state: UiState, onMove: (Long) -> Unit, onOpen: (Long) -> Unit, onSettings: () -> Unit) {
@@ -34,8 +43,7 @@ fun HomeScreen(state: UiState, onMove: (Long) -> Unit, onOpen: (Long) -> Unit, o
     val days = state.movements.groupBy { it.date }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 96.dp)) {
         item {
-            Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                MonthSwitcher(state.month, onMove, Modifier.weight(1f))
+            MonthSwitcher(state.month, onMove, Modifier.padding(start = 20.dp, end = 8.dp)) {
                 IconButton(onSettings) { Icon(Icons.Default.Settings, "Ajustes") }
             }
         }
@@ -65,47 +73,67 @@ fun HomeScreen(state: UiState, onMove: (Long) -> Unit, onOpen: (Long) -> Unit, o
 
 @Composable
 private fun Balance(state: UiState) {
-    Surface(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-        color = MaterialTheme.colorScheme.primaryContainer, shape = MaterialTheme.shapes.large,
-    ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Saldo del mes", style = MaterialTheme.typography.bodyMedium)
-            Text(
-                state.money(state.balance), fontWeight = FontWeight.SemiBold,
-                style = MaterialTheme.typography.displaySmall,
-            )
+    val short = state.balance < 0
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp)) {
+        Text(if (short) "Te faltan" else "Te quedan", style = MaterialTheme.typography.bodyLarge)
+        BigAmount(
+            state.money(abs(state.balance)), Modifier.fillMaxWidth(),
+            color = if (short) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        )
+        MonthBar(state)
+        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            Figure("Gastaste", state.money(state.spent), appColors.spent, Alignment.Start, Modifier.weight(1f))
+            Figure("Ingresaste", state.money(state.income), appColors.yours, Alignment.End, Modifier.weight(1f))
+        }
+        Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (state.hasDollars) {
-                Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Figure("En córdobas", state.money(state.cordobaBalance), Modifier.weight(1f))
-                    Figure("En dólares", Money.format(state.dollarBalance, usd = true), Modifier.weight(1f))
-                }
+                Detail("${state.money(state.cordobaBalance)} en córdobas y ${Money.format(state.dollarBalance, usd = true)} en dólares")
             }
-            Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                Figure("Gastaste", state.money(state.spent), Modifier.weight(1f))
-                Figure("Ingresaste", state.money(state.income), Modifier.weight(1f))
-            }
-            Text(rateLabel(state), Modifier.padding(top = 12.dp), style = MaterialTheme.typography.bodySmall)
+            Detail(rateLabel(state))
         }
     }
 }
 
-private fun rateLabel(state: UiState): String {
-    val rate = state.rate ?: return "Dólar oficial: conéctate a internet para consultarlo"
-    val date = LocalDate.parse(rate.date)
-    val day = if (date == LocalDate.now()) "hoy" else date.fullLabel()
-    return "Dólar oficial: ${Exchange.format(rate.value)} ($day)"
+/** El ancho completo son los ingresos: en negro lo gastado y en azul lo que queda. Se llena una vez al abrir. */
+@Composable
+private fun MonthBar(state: UiState) {
+    val target = when {
+        state.income > 0 -> (state.spent.toDouble() / state.income).toFloat().coerceAtMost(1f)
+        state.spent > 0 -> 1f
+        else -> 0f
+    }
+    var shown by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val fraction by animateFloatAsState(
+        if (shown) target else 0f, tween(800, easing = FastOutSlowInEasing), label = "barra del mes",
+    )
+    SpentBar(
+        fraction, rest = if (state.income > 0) appColors.yours else appColors.panel, height = 28.dp,
+        modifier = Modifier.padding(top = 16.dp).clearAndSetSemantics {},
+    )
 }
 
 @Composable
-private fun Figure(label: String, value: String, modifier: Modifier) = Column(modifier) {
-    Text(label, style = MaterialTheme.typography.bodySmall)
-    Text(value, style = MaterialTheme.typography.titleMedium)
+private fun Detail(text: String) =
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+private fun rateLabel(state: UiState): String {
+    val rate = state.rate ?: return "Conéctate a internet para ver el dólar oficial"
+    val date = LocalDate.parse(rate.date)
+    val day = if (date == LocalDate.now()) "hoy" else date.fullLabel()
+    return "Dólar oficial ${Exchange.format(rate.value)}, $day"
 }
+
+@Composable
+private fun Figure(label: String, value: String, color: Color, align: Alignment.Horizontal, modifier: Modifier) =
+    Column(modifier, horizontalAlignment = align) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        BigAmount(value, color = color, style = MaterialTheme.typography.titleMedium)
+    }
 
 @Composable
 fun SectionTitle(text: String) = Text(
-    text, Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 4.dp),
+    text, Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 4.dp),
     style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
 
@@ -129,7 +157,7 @@ private fun MovementRow(item: Movement, state: UiState, onClick: () -> Unit) {
             Text(
                 (if (item.isIncome) "+" else "−") + Money.format(usd ?: item.amountCents, usd != null),
                 style = MaterialTheme.typography.titleMedium,
-                color = if (item.isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                color = if (item.isIncome) appColors.yours else MaterialTheme.colorScheme.onSurface,
             )
             if (usd != null) {
                 Text(

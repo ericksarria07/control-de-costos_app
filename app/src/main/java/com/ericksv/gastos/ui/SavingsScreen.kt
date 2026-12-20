@@ -6,7 +6,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,7 +28,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -45,7 +43,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -67,26 +64,20 @@ import java.time.YearMonth
 import kotlin.math.abs
 
 @Composable
-private fun savedColor() = if (isSystemInDarkTheme()) Color(0xFF5FD3A0) else Color(0xFF0E8A5F)
-
-@Composable
-private fun freeColor() = if (isSystemInDarkTheme()) Color(0xFFFFB95C) else Color(0xFFD08A14)
-
-@Composable
 fun SavingsScreen(state: UiState, vm: AppViewModel) {
     if (!state.loaded) return
     // -1: cerrado, 0: nuevo ahorro, -2: nuevo retiro, otro: id que se edita
     var editing by rememberSaveable { mutableStateOf(-1L) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
         item { TotalCard(state) }
-        item { MonthSwitcher(state.month, vm::moveMonth, Modifier.padding(horizontal = 20.dp, vertical = 4.dp)) }
+        item { MonthSwitcher(state.month, vm::moveMonth, Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp)) }
         item {
             Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 SavingsRing(state)
                 Breakdown(state)
                 Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Button({ editing = 0 }, Modifier.weight(1f)) { Text("Guardar", Modifier.padding(vertical = 6.dp)) }
-                    OutlinedButton(
+                    SecondaryButton(
                         { editing = -2 }, Modifier.weight(1f),
                         enabled = state.savingsTotal.cordobas > 0 || state.savingsTotal.dollars > 0,
                     ) { Text("Retirar", Modifier.padding(vertical = 6.dp)) }
@@ -113,7 +104,7 @@ fun SavingsScreen(state: UiState, vm: AppViewModel) {
                     Text(
                         (if (item.isWithdrawal) "−" else "+") + Money.format(usd ?: item.amountCents, usd != null),
                         style = MaterialTheme.typography.titleMedium,
-                        color = if (item.isWithdrawal) MaterialTheme.colorScheme.onSurface else savedColor(),
+                        color = if (item.isWithdrawal) MaterialTheme.colorScheme.onSurface else appColors.yours,
                     )
                     if (usd != null) {
                         Text(
@@ -136,16 +127,15 @@ fun SavingsScreen(state: UiState, vm: AppViewModel) {
 private fun TotalCard(state: UiState) {
     val total = state.savingsTotal
     val inCordobas = state.savingsInCordobas
-    val colors = if (isSystemInDarkTheme()) listOf(Color(0xFF14533F), Color(0xFF0B6B4A)) else listOf(Color(0xFF14533F), Color(0xFF0B7A54))
     Column(
         Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
-            .background(Brush.linearGradient(colors), MaterialTheme.shapes.large).padding(20.dp),
+            .background(appColors.block, MaterialTheme.shapes.medium).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text("Total ahorrado", color = Color.White, style = MaterialTheme.typography.bodyMedium)
-        Text(
+        BigAmount(
             if (inCordobas != null) state.money(inCordobas) else "${state.money(total.cordobas)} y ${Money.format(total.dollars, true)}",
-            color = Color.White, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.displaySmall,
+            Modifier.fillMaxWidth(), color = Color.White,
         )
         val detail = when {
             total.dollars == 0L && total.cordobas == 0L -> "Toca Guardar para anotar tu primer ahorro"
@@ -157,7 +147,7 @@ private fun TotalCard(state: UiState) {
     }
 }
 
-/** El anillo completo son los ingresos: lo guardado, lo que sobra sin guardar y, en gris, lo gastado. */
+/** El anillo completo son los ingresos: lo guardado, lo que sobra sin guardar y, en negro, lo gastado. */
 @Composable
 private fun SavingsRing(state: UiState) {
     val share = SavingsShare.of(state.income, state.spent, state.saved)
@@ -166,9 +156,9 @@ private fun SavingsRing(state: UiState) {
     val spec = tween<Float>(900, easing = FastOutSlowInEasing)
     val saved by animateFloatAsState(if (shown) share.saved else 0f, spec, label = "guardado")
     val total by animateFloatAsState(if (shown) share.saved + share.free else 0f, spec, label = "sobrante")
-    val track = MaterialTheme.colorScheme.surfaceVariant
-    val savedColor = savedColor()
-    val freeColor = freeColor()
+    val track = if (state.income > 0 || state.spent > 0) appColors.spent else appColors.panel
+    val savedColor = appColors.yours
+    val freeColor = appColors.soft
     Box(Modifier.padding(vertical = 12.dp).widthIn(max = 280.dp).fillMaxWidth().aspectRatio(1f), Alignment.Center) {
         Canvas(Modifier.fillMaxSize()) {
             val stroke = 26.dp.toPx()
@@ -184,10 +174,9 @@ private fun SavingsRing(state: UiState) {
             ring(savedColor, saved)
         }
         Column(Modifier.padding(44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(if (state.balance < 0) "Te faltó" else "Te sobra", style = MaterialTheme.typography.bodyMedium)
-            Text(
-                state.money(abs(state.balance)), textAlign = TextAlign.Center, fontWeight = FontWeight.Bold,
-                style = MaterialTheme.typography.headlineMedium,
+            Text(if (state.balance < 0) "Te faltan" else "Te quedan", style = MaterialTheme.typography.bodyMedium)
+            BigAmount(
+                state.money(abs(state.balance)), style = MaterialTheme.typography.headlineMedium,
                 color = if (state.balance < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             )
             val detail = when {
@@ -208,10 +197,10 @@ private fun Breakdown(state: UiState) {
     val pending = SavingsShare.of(state.income, state.spent, state.saved).pendingCents
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         LegendRow(
-            savedColor(), if (state.saved < 0) "Retiraste de tu ahorro" else "Ya guardaste", state.money(abs(state.saved)),
+            appColors.yours, if (state.saved < 0) "Retiraste de tu ahorro" else "Ya guardaste", state.money(abs(state.saved)),
         )
-        LegendRow(freeColor(), "Te sobra sin guardar", state.money(pending))
-        LegendRow(MaterialTheme.colorScheme.outlineVariant, "Gastaste", state.money(state.spent))
+        LegendRow(appColors.soft, "Te sobra sin guardar", state.money(pending))
+        LegendRow(appColors.spent, "Gastaste", state.money(state.spent))
         if (state.saved > state.balance.coerceAtLeast(0)) {
             Text(
                 "Guardaste más de lo que te sobró este mes.", style = MaterialTheme.typography.bodySmall,
@@ -239,8 +228,8 @@ private fun HistoryBars(history: List<MonthNet>, selected: YearMonth, modifier: 
     var shown by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { shown = true }
     val grow by animateFloatAsState(if (shown) 1f else 0f, tween(900, easing = FastOutSlowInEasing), label = "barras")
-    val strong = savedColor()
-    val soft = strong.copy(alpha = 0.45f)
+    val strong = appColors.yours
+    val soft = appColors.soft
     val negative = MaterialTheme.colorScheme.error
     val axis = MaterialTheme.colorScheme.outlineVariant
     val summary = history.joinToString { "${YearMonth.parse(it.month).label()}: ${Money.format(it.net)}" }

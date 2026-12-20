@@ -1,7 +1,6 @@
 package com.ericksv.gastos.ui
 
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -28,16 +27,14 @@ fun BudgetsScreen(state: UiState, onMove: (Long) -> Unit, onSet: (Category, Long
     if (!state.loaded) return
     var editing by rememberSaveable { mutableStateOf(0L) }
     val categories = state.categories.filter { !it.isIncome && !it.archived }.sortedBy { it.budgetCents == null }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 4.dp)) {
-        item { MonthSwitcher(state.month, onMove, Modifier.padding(horizontal = 20.dp)) }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        item { MonthSwitcher(state.month, onMove, Modifier.padding(start = 20.dp, end = 8.dp)) }
         item {
-            Column(Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) {
-                Text("Límites por mes", style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    "Toca una categoría para poner su límite. Te avisaré al 80 % y al llegar al 100 %.",
-                    color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+            Text(
+                "Toca una categoría para poner su límite mensual. Te avisaré al 80 % y al llegar al 100 %.",
+                Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
+                color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
+            )
         }
         items(categories, key = { it.id }) { item ->
             val row = Modifier.fillMaxWidth().clickable { editing = item.id }
@@ -48,7 +45,7 @@ fun BudgetsScreen(state: UiState, onMove: (Long) -> Unit, onSet: (Category, Long
             } else {
                 Row(row) {
                     Text(item.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                    Text("Poner límite", color = MaterialTheme.colorScheme.primary)
+                    Text("Poner límite", style = MaterialTheme.typography.labelLarge)
                 }
             }
         }
