@@ -1,15 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Android 12 o posterior. A la nube solo va la base de datos, y solo si se puede cifrar. -->
 <data-extraction-rules>
-    <cloud-backup>
-        <exclude domain="root" />
-        <exclude domain="database" />
-        <exclude domain="sharedpref" />
-        <exclude domain="file" />
+    <cloud-backup disableIfNoEncryptionCapabilities="true">
+        <include domain="database" path="." />
     </cloud-backup>
     <device-transfer>
-        <exclude domain="root" />
-        <exclude domain="database" />
-        <exclude domain="sharedpref" />
-        <exclude domain="file" />
+        <include domain="database" path="." />
     </device-transfer>
 </data-extraction-rules>

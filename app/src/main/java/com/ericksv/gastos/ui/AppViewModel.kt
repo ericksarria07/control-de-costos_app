@@ -11,6 +11,7 @@ import com.ericksv.gastos.GastosApp
 import com.ericksv.gastos.data.Backup
 import com.ericksv.gastos.data.BackupFormat
 import com.ericksv.gastos.data.Category
+import com.ericksv.gastos.data.CopyStatus
 import com.ericksv.gastos.data.CurrencyExchange
 import com.ericksv.gastos.data.InvalidBackupException
 import com.ericksv.gastos.data.MonthNet
@@ -22,6 +23,7 @@ import com.ericksv.gastos.data.Repository
 import com.ericksv.gastos.data.Saving
 import com.ericksv.gastos.data.SavingsTotal
 import com.ericksv.gastos.domain.BudgetLevel
+import com.ericksv.gastos.domain.CopyReminder
 import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
 import com.ericksv.gastos.domain.Search
@@ -85,7 +87,10 @@ data class SearchItem(
     val movement: Movement? = null, val exchange: CurrencyExchange? = null,
 )
 
-class AppViewModel(private val repo: Repository) : ViewModel() {
+/** [due]: lleva demasiado tiempo sin hacerse. */
+data class CopyInfo(val last: LocalDate? = null, val due: Boolean = false)
+
+class AppViewModel(private val repo: Repository, private val copyStatus: CopyStatus) : ViewModel() {
     private val month = MutableStateFlow(YearMonth.now())
     private val today = MutableStateFlow(LocalDate.now())
 
@@ -125,11 +130,20 @@ class AppViewModel(private val repo: Repository) : ViewModel() {
     /** Copia ya validada, a la espera de que la persona confirme. */
     val pendingRestore = MutableStateFlow<Backup?>(null)
 
+    /** Copia automática de Android. */
+    val copy = MutableStateFlow(CopyInfo())
+
     /** Se llama cada vez que la app vuelve a primer plano. */
     fun onAppOpened() {
         val now = LocalDate.now()
         if (month.value == YearMonth.from(today.value)) month.value = YearMonth.from(now)
         today.value = now
+        launchSafely {
+            copy.value = withContext(Dispatchers.IO) {
+                val last = copyStatus.last
+                CopyInfo(last, CopyReminder.isDue(last, copyStatus.since(now), now))
+            }
+        }
         launchSafely { repo.officialRate(now) }
         launchSafely {
             val created = repo.generateRecurring()
@@ -255,7 +269,10 @@ class AppViewModel(private val repo: Repository) : ViewModel() {
         private const val HISTORY_MONTHS = 6
 
         val Factory = viewModelFactory {
-            initializer { AppViewModel((this[APPLICATION_KEY] as GastosApp).repository) }
+            initializer {
+                val app = this[APPLICATION_KEY] as GastosApp
+                AppViewModel(app.repository, app.copyStatus)
+            }
         }
     }
 }
