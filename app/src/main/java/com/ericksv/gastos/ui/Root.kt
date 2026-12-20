@@ -97,13 +97,21 @@ fun GastosRoot(vm: AppViewModel) {
                             HomeScreen(
                                 state, vm::moveMonth, onOpen = { go("movimiento/$it") },
                                 onOpenExchange = { go("cambio/$it") },
-                                onSettings = { go("ajustes") }, onLimits = { go("limites") },
+                                onSearch = { go("buscar") }, onSettings = { go("ajustes") }, onLimits = { go("limites") },
                             )
                         }
                         composable("resumen") { SummaryScreen(state, vm::moveMonth) }
                         composable("ahorro") { SavingsScreen(state, vm) }
                         composable("fijos") {
                             RecurringScreen(state, vm::saveRecurring, vm::deleteRecurring, vm::setRecurringActive)
+                        }
+                        composable("buscar") {
+                            FullScreen {
+                                SearchScreen(
+                                    state, vm, onBack = { close("buscar") },
+                                    onOpen = { go("movimiento/$it") }, onOpenExchange = { go("cambio/$it") },
+                                )
+                            }
                         }
                         composable("limites") {
                             FullScreen { BudgetsScreen(state, vm::moveMonth, vm::setBudget, onBack = { close("limites") }) }

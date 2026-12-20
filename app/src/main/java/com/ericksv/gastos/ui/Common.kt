@@ -83,7 +83,8 @@ fun MonthSwitcher(
     month: YearMonth, onMove: (Long) -> Unit, modifier: Modifier = Modifier, actions: @Composable () -> Unit = {},
 ) {
     Row(modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(month.label(), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+        // Se reduce si no cabe junto a los botones, por ejemplo "Septiembre 2026" con letra grande.
+        BigAmount(month.label(), Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
         IconButton({ onMove(-1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, "Mes anterior") }
         IconButton({ onMove(1) }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, "Mes siguiente") }
         actions()
@@ -97,7 +98,7 @@ fun BigAmount(
     style: TextStyle = MaterialTheme.typography.displaySmall,
 ) = BasicText(
     text, modifier, style = style.copy(color = color), maxLines = 1, softWrap = false,
-    autoSize = TextAutoSize.StepBased(minFontSize = 14.sp, maxFontSize = style.fontSize, stepSize = 1.sp),
+    autoSize = TextAutoSize.StepBased(minFontSize = 12.sp, maxFontSize = style.fontSize, stepSize = 1.sp),
 )
 
 /** Barra gruesa: en negro lo que salió y el resto del color de [rest]. */

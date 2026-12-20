@@ -24,6 +24,7 @@ import com.ericksv.gastos.data.SavingsTotal
 import com.ericksv.gastos.domain.BudgetLevel
 import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
+import com.ericksv.gastos.domain.Search
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -77,6 +79,12 @@ data class UiState(
     fun money(cents: Long) = Money.format(cents)
 }
 
+/** Un movimiento o un cambio, con su texto ya preparado para buscar. */
+data class SearchItem(
+    val date: String, val text: String, val amounts: List<Long>,
+    val movement: Movement? = null, val exchange: CurrencyExchange? = null,
+)
+
 class AppViewModel(private val repo: Repository) : ViewModel() {
     private val month = MutableStateFlow(YearMonth.now())
     private val today = MutableStateFlow(LocalDate.now())
@@ -96,6 +104,20 @@ class AppViewModel(private val repo: Repository) : ViewModel() {
     val state = combine(monthState, repo.categories, repo.recurring, rate) { data, cats, rec, rate ->
         data.copy(categories = cats, recurring = rec, rate = rate, loaded = true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
+
+    /** Todo lo anotado, del más reciente al más antiguo. Solo se prepara mientras se busca; null hasta que esté listo. */
+    val searchItems = combine(repo.everyMovement, repo.everyExchange, repo.categories) { movements, exchanges, categories ->
+        val names = categories.associate { it.id to it.name }
+        val items = movements.sortedByDescending { it.id }.map {
+            SearchItem(
+                it.date, Search.normalize("${names[it.categoryId].orEmpty()} ${it.note}"),
+                listOfNotNull(it.amountCents, it.usdCents), movement = it,
+            )
+        } + exchanges.sortedByDescending { it.id }.map {
+            SearchItem(it.date, Search.normalize("Cambio ${it.note}"), listOf(it.usdCents, it.cordobaCents), exchange = it)
+        }
+        items.sortedByDescending { it.date }
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
     private val _messages = Channel<String>(Channel.BUFFERED)
     val messages = _messages.receiveAsFlow()

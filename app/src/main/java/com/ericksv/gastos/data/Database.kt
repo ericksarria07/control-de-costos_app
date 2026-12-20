@@ -22,6 +22,9 @@ interface GastosDao {
     @Query("SELECT * FROM movements WHERE date >= :from AND date <= :to ORDER BY date DESC, id DESC")
     fun movements(from: String, to: String): Flow<List<Movement>>
 
+    @Query("SELECT * FROM movements") fun everyMovement(): Flow<List<Movement>>
+    @Query("SELECT * FROM exchanges") fun everyExchange(): Flow<List<CurrencyExchange>>
+
     @Query("SELECT * FROM recurring ORDER BY active DESC, day, id")
     fun recurring(): Flow<List<Recurring>>
 
