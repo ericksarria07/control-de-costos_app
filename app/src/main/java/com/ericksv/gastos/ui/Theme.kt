@@ -29,6 +29,8 @@ data class AppColors(
     val glass: Color,
     /** Borde del vidrio: en claro lo separa del fondo blanco; en oscuro basta el brillo propio. */
     val glassEdge: Color,
+    /** Borde de los selectores: no flotan sobre nada, así que también lo necesitan en oscuro. */
+    val choiceEdge: Color,
     val capsule: Color,
     val onCapsule: Color,
 )
@@ -40,12 +42,14 @@ object Palette {
         spent = Color.Black, yours = ElectricBlue, soft = Color(0xFF9DBBFF), panel = Color(0xFFEEF3FF),
         muted = Color(0xFFB4C0D8), block = ElectricBlue,
         glass = Color(0xFFE6EEFF).copy(alpha = 0.55f), glassEdge = Color(0xFF7FA3F5).copy(alpha = 0.6f),
+        choiceEdge = Color(0xFF7FA3F5).copy(alpha = 0.6f),
         capsule = Color(0xFFC6D6FF).copy(alpha = 0.9f), onCapsule = Color(0xFF1038C8),
     )
     val darkColors = AppColors(
         spent = Color(0xFFF0F4FF), yours = Color(0xFF4D82FF), soft = Color(0xFF23458F), panel = Color(0xFF0B1426),
         muted = Color(0xFF3F4E6E), block = ElectricBlue,
         glass = Color(0xFF101C33).copy(alpha = 0.66f), glassEdge = Color.Transparent,
+        choiceEdge = Color(0xFF2A3A5C),
         capsule = Color(0xFF17327A).copy(alpha = 0.92f),
         onCapsule = Color(0xFFC4D6FF),
     )

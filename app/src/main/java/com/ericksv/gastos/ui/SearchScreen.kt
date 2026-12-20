@@ -1,9 +1,6 @@
 package com.ericksv.gastos.ui
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,8 +11,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -37,9 +34,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ericksv.gastos.domain.Search
 import java.time.LocalDate
 
-private val filters = listOf("Todos", "Gastos", "Ingresos", "Cambios")
-
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SearchScreen(
     state: UiState, vm: AppViewModel, onBack: () -> Unit, onOpen: (Long) -> Unit, onOpenExchange: (Long) -> Unit,
@@ -79,11 +74,8 @@ fun SearchScreen(
                 if (query.isNotEmpty()) IconButton({ query = "" }) { Icon(Icons.Default.Clear, "Borrar búsqueda") }
             },
         )
-        FlowRow(Modifier.padding(horizontal = 20.dp, vertical = 4.dp), Arrangement.spacedBy(8.dp)) {
-            filters.forEachIndexed { index, label ->
-                FilterChip(filter == index, { filter = index }, label = { Text(label) })
-            }
-        }
+        val filters = listOf(Option("Todos", Icons.Default.Menu)) + typeOptions().map { it.copy(label = it.label + "s") }
+        Choice(filters, filter, Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) { filter = it }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (found.isEmpty()) {
                 item {

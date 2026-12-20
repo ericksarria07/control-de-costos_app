@@ -37,4 +37,15 @@ class PaletteTest {
             }
         }
     }
+
+    @Test fun `los selectores se leen en pantallas y ventanas`() {
+        for ((scheme, colors) in listOf(Palette.light to Palette.lightColors, Palette.dark to Palette.darkColors)) {
+            for (behind in listOf(scheme.background, scheme.surfaceContainerHigh)) {
+                val track = colors.glass.compositeOver(behind)
+                assertTrue("nombres sobre $behind", contrast(scheme.onSurface, track) >= 4.5f)
+                assertTrue("elegida sobre $behind", contrast(colors.onCapsule, colors.capsule.compositeOver(track)) >= 4.5f)
+                assertTrue("categoría sobre $behind", contrast(colors.onCapsule, colors.capsule.compositeOver(behind)) >= 4.5f)
+            }
+        }
+    }
 }
