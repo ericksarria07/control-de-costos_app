@@ -23,7 +23,7 @@ class InvalidBackupException(message: String) : Exception(message)
 
 object BackupFormat {
     const val APP = "com.ericksv.gastos"
-    const val VERSION = 3
+    const val VERSION = 4
     const val CURRENCY = "NIO"
     private val json = Json { encodeDefaults = true; prettyPrint = true }
 
@@ -80,6 +80,8 @@ object BackupFormat {
             b.savings.all {
                 it.id > 0 && amountOk(it.amountCents) && dateOk(it.date) && dollarsOk(it.amountCents, it.usdCents, it.rate)
             } &&
+            b.savings.filter { it.usdCents == null }.sumOf { if (it.isWithdrawal) -it.amountCents else it.amountCents } >= 0 &&
+            b.savings.sumOf { (it.usdCents ?: 0) * if (it.isWithdrawal) -1 else 1 } >= 0 &&
             b.movements.filter { it.recurringId != null && it.recurringMonth != null }
                 .groupBy { it.recurringId to it.recurringMonth }.all { it.value.size == 1 }
     }

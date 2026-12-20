@@ -17,6 +17,9 @@ import java.time.YearMonth
 /** Aviso que se muestra al guardar un gasto que cruza el 80 % o el 100 % del presupuesto. */
 data class BudgetAlert(val category: String, val level: BudgetLevel, val spentCents: Long, val limitCents: Long)
 
+/** Guardar, editar o borrar dejaría el ahorro en negativo. */
+class NotEnoughSavingsException : Exception("No alcanza: los retiros serían más que lo ahorrado en esa moneda.")
+
 class Repository(private val db: GastosDatabase, private val rates: RateSource) {
     private val dao = db.dao()
     private val fetching = Mutex()
@@ -58,12 +61,21 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
         }
     }
 
+    val savingsTotal: Flow<SavingsTotal> = dao.savingsTotalFlow()
+
     suspend fun saveSaving(item: Saving) {
         requireAmounts(item.amountCents, item.usdCents, item.rate)
-        if (item.id == 0L) dao.insert(item) else dao.update(item)
+        changeSavings { if (item.id == 0L) dao.insert(item) else dao.update(item) }
     }
 
-    suspend fun deleteSaving(item: Saving) = dao.delete(item)
+    suspend fun deleteSaving(item: Saving) = changeSavings { dao.delete(item) }
+
+    /** Si el total quedara en negativo, se deshace el cambio. */
+    private suspend fun changeSavings(change: suspend () -> Unit) = db.withTransaction {
+        change()
+        val total = dao.savingsTotal()
+        if (total.cordobas < 0 || total.dollars < 0) throw NotEnoughSavingsException()
+    }
 
     private fun requireAmounts(cents: Long, usdCents: Long?, rate: Long?) {
         require(cents in 1..Money.MAX_CENTS)

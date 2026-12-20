@@ -81,6 +81,7 @@ class DomainTest {
         assertEquals(SavingsShare(0.5f, 0f, 50, 0), SavingsShare.of(10000, 5000, 9000))
         assertEquals(SavingsShare(0f, 0f, 0, 0), SavingsShare.of(5000, 8000, 1000))
         assertEquals(SavingsShare(0f, 0f, 0, 0), SavingsShare.of(0, 0, 0))
+        assertEquals(SavingsShare(0f, 0.5f, 50, 5000), SavingsShare.of(10000, 5000, -3000))
     }
 
     @Test fun `montos cortos`() {
@@ -116,7 +117,7 @@ class DomainTest {
             Movement(1, 100, false, 1, "2026-12-19", "pan"),
             Movement(2, 73249, false, 1, "2026-12-19", usdCents = 2000, rate = 366243),
         ), emptyList(),
-        listOf(Saving(1, 73249, "2026-12-19", "banco", usdCents = 2000, rate = 366243)),
+        listOf(Saving(1, 73249, "2026-12-19", "banco", usdCents = 2000, rate = 366243), Saving(2, 36624, "2026-12-19", usdCents = 1000, rate = 366243, isWithdrawal = true)),
     )
 
     @Test fun `la copia conserva los datos`() = assertEquals(good, BackupFormat.decode(BackupFormat.encode(good)))
@@ -144,6 +145,8 @@ class DomainTest {
             BackupFormat.encode(good.copy(movements = listOf(good.movements[0].copy(date = "2026-13-01")))),
             BackupFormat.encode(good.copy(movements = good.movements + good.movements)),
             BackupFormat.encode(good.copy(savings = good.savings + good.savings)),
+            BackupFormat.encode(good.copy(savings = good.savings.drop(1))),
+            BackupFormat.encode(good.copy(savings = listOf(Saving(1, 5, "2026-12-19", isWithdrawal = true)))),
             BackupFormat.encode(good.copy(savings = listOf(good.savings[0].copy(amountCents = 1)))),
         )
         bad.forEach { assertThrows(it, InvalidBackupException::class.java) { BackupFormat.decode(it) } }

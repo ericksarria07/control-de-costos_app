@@ -21,7 +21,7 @@ class MigrationTest {
             db.execSQL("INSERT INTO recurring (id, name, amountCents, categoryId, day, firstMonth, active) VALUES (1, 'Renta', 500, 1, 1, '2026-12', 1)")
             db.execSQL("INSERT INTO movements (id, amountCents, isIncome, categoryId, date, note, recurringId, recurringMonth) VALUES (1, 1250, 0, 1, '2026-12-19', 'pan', 1, '2026-12')")
         }
-        helper.runMigrationsAndValidate("migracion", 3, true).use { db ->
+        helper.runMigrationsAndValidate("migracion", 4, true).use { db ->
             db.query("SELECT amountCents, note, recurringId, usdCents, rate FROM movements").use {
                 assertTrue(it.moveToFirst())
                 assertEquals(1250L, it.getLong(0))
@@ -32,6 +32,18 @@ class MigrationTest {
             db.query("SELECT amountCents, inUsd FROM recurring").use {
                 assertTrue(it.moveToFirst())
                 assertEquals(listOf(500L, 0L), listOf(it.getLong(0), it.getLong(1)))
+            }
+        }
+    }
+
+    @Test fun actualizarDesdeLaTresConservaLosAhorros() {
+        helper.createDatabase("ahorros", 3).use { db ->
+            db.execSQL("INSERT INTO savings (id, amountCents, date, note, usdCents, rate) VALUES (1, 73249, '2026-12-19', 'banco', 2000, 366243)")
+        }
+        helper.runMigrationsAndValidate("ahorros", 4, true).use { db ->
+            db.query("SELECT amountCents, usdCents, rate, isWithdrawal FROM savings").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(listOf(73249L, 2000L, 366243L, 0L), (0..3).map(it::getLong))
             }
         }
     }
