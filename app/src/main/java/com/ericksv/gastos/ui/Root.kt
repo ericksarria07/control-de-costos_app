@@ -51,6 +51,7 @@ private const val EXCHANGE = "cambio/{id}"
 @Composable
 fun GastosRoot(vm: AppViewModel) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val copy by vm.copy.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     val snackbar = remember { SnackbarHostState() }
@@ -97,7 +98,7 @@ fun GastosRoot(vm: AppViewModel) {
                             HomeScreen(
                                 state, vm::moveMonth, onOpen = { go("movimiento/$it") },
                                 onOpenExchange = { go("cambio/$it") },
-                                onSearch = { go("buscar") }, onSettings = { go("ajustes") }, onLimits = { go("limites") },
+                                copyDue = copy.due, onSearch = { go("buscar") }, onSettings = { go("ajustes") }, onLimits = { go("limites") },
                             )
                         }
                         composable("resumen") { SummaryScreen(state, vm::moveMonth) }

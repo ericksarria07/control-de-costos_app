@@ -1,5 +1,6 @@
 package com.ericksv.gastos
 
+import com.ericksv.gastos.domain.CopyReminder
 import com.ericksv.gastos.data.Backup
 import com.ericksv.gastos.data.BackupFormat
 import com.ericksv.gastos.data.Category
@@ -194,5 +195,15 @@ class DomainTest {
             BackupFormat.encode(good.copy(savings = listOf(good.savings[0].copy(amountCents = 1)))),
         )
         bad.forEach { assertThrows(it, InvalidBackupException::class.java) { BackupFormat.decode(it) } }
+    }
+
+    @Test fun `avisa si la copia automatica lleva 14 dias sin hacerse`() {
+        val start = LocalDate.of(2026, 12, 20)
+        assertFalse(CopyReminder.isDue(null, start, start.plusDays(13)))
+        assertTrue(CopyReminder.isDue(null, start, start.plusDays(14)))
+        assertFalse(CopyReminder.isDue(start.plusDays(10), start, start.plusDays(23)))
+        assertTrue(CopyReminder.isDue(start.plusDays(10), start, start.plusDays(24)))
+        // Si se atrasa el reloj, no avisa.
+        assertFalse(CopyReminder.isDue(start.plusDays(10), start, start))
     }
 }

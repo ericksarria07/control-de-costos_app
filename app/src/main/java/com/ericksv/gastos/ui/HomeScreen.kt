@@ -33,6 +33,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.ericksv.gastos.data.CurrencyExchange
 import com.ericksv.gastos.data.Movement
+import com.ericksv.gastos.domain.CopyReminder
 import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
 import java.time.LocalDate
@@ -41,7 +42,7 @@ import kotlin.math.abs
 @Composable
 fun HomeScreen(
     state: UiState, onMove: (Long) -> Unit, onOpen: (Long) -> Unit, onOpenExchange: (Long) -> Unit,
-    onSearch: () -> Unit, onSettings: () -> Unit, onLimits: () -> Unit,
+    copyDue: Boolean, onSearch: () -> Unit, onSettings: () -> Unit, onLimits: () -> Unit,
 ) {
     if (!state.loaded) return
     val budgets = state.categories.filter { !it.archived && it.budgetCents != null }
@@ -56,6 +57,15 @@ fun HomeScreen(
             }
         }
         item { Balance(state) }
+        if (copyDue) {
+            item {
+                Text(
+                    "La copia automática lleva ${CopyReminder.DAYS} días o más sin hacerse. Toca para revisarla.",
+                    Modifier.fillMaxWidth().clickable(onClick = onSettings).padding(horizontal = 20.dp, vertical = 14.dp),
+                    style = MaterialTheme.typography.bodyMedium, color = appColors.yours,
+                )
+            }
+        }
         if (budgets.isNotEmpty()) {
             item { SectionTitle("Presupuestos") }
             items(budgets, key = { "p${it.id}" }) {

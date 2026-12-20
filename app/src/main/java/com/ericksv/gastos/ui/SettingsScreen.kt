@@ -1,5 +1,9 @@
 package com.ericksv.gastos.ui
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts.CreateDocument
 import androidx.activity.result.contract.ActivityResultContracts.OpenDocument
@@ -40,7 +44,9 @@ import java.time.LocalDate
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimits: () -> Unit) {
-    val resolver = LocalContext.current.contentResolver
+    val context = LocalContext.current
+    val resolver = context.contentResolver
+    val copy by vm.copy.collectAsStateWithLifecycle()
     val pending by vm.pendingRestore.collectAsStateWithLifecycle()
     // -1: cerrado, 0: nueva, otro: id que se edita
     var editing by rememberSaveable { mutableStateOf(-1L) }
@@ -59,8 +65,8 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimit
             item {
                 SectionTitle("Tasa del dólar")
                 Text(
-                    "Es la oficial del Banco Central de Nicaragua. La app solo usa internet para consultarla: " +
-                        "tus movimientos nunca salen del teléfono.",
+                    "Es la oficial del Banco Central de Nicaragua. La app solo usa internet para consultarla, " +
+                        "sin enviar tus movimientos.",
                     Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -69,9 +75,20 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimit
                 SectionTitle("Copia de seguridad")
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        "Tus datos solo están en este teléfono. Guarda una copia de vez en cuando: si lo pierdes o " +
-                            "desinstalas la app, es la única forma de recuperarlos. El archivo no lleva contraseña.",
-                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        copy.last?.let { "Última copia automática: ${it.dayLabel().replaceFirstChar(Char::lowercase)}" }
+                            ?: "Todavía no se ha hecho ninguna copia automática",
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Explanation(
+                        "Android guarda tus datos cifrados en tu cuenta de Google, más o menos una vez al día y con Wi-Fi. " +
+                            "Vuelven solos si reinstalas la app o cambias de teléfono. Para que funcione, el teléfono " +
+                            "necesita bloqueo de pantalla y la copia de Google activada.",
+                    )
+                    SecondaryButton({ openBackupSettings(context) }) { Text("Revisar en el teléfono") }
+                    Explanation(
+                        "Google solo conserva la última. Guarda también una copia en un archivo de vez en cuando, para " +
+                            "poder volver a una fecha anterior. Ese archivo no lleva contraseña.",
+                        Modifier.padding(top = 12.dp),
                     )
                     Button({ export.launch("gastos-copia-${LocalDate.now()}.json") }) { Text("Guardar una copia") }
                     SecondaryButton({ open.launch(arrayOf("*/*")) }) { Text("Restaurar una copia") }
@@ -102,6 +119,21 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimit
                 "Reemplazará todo lo que hay ahora en la app.",
             "Reemplazar todo", vm::cancelRestore,
         ) { vm.restore(it) }
+    }
+}
+
+@Composable
+private fun Explanation(text: String, modifier: Modifier = Modifier) =
+    Text(text, modifier, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+/** Abre la pantalla de copias de Google; si el teléfono no la ofrece, los ajustes generales. */
+private fun openBackupSettings(context: Context) {
+    for (action in listOf("com.google.android.gms.backup.ACTION_BACKUP_SETTINGS", Settings.ACTION_SETTINGS)) {
+        try {
+            return context.startActivity(Intent(action))
+        } catch (_: ActivityNotFoundException) {
+        } catch (_: SecurityException) {
+        }
     }
 }
 
