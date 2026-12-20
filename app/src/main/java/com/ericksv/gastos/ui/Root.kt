@@ -46,6 +46,7 @@ import com.kyant.backdrop.backdrops.layerBackdrop
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 private const val MOVEMENT = "movimiento/{id}"
+private const val EXCHANGE = "cambio/{id}"
 
 @Composable
 fun GastosRoot(vm: AppViewModel) {
@@ -95,6 +96,7 @@ fun GastosRoot(vm: AppViewModel) {
                         composable("inicio") {
                             HomeScreen(
                                 state, vm::moveMonth, onOpen = { go("movimiento/$it") },
+                                onOpenExchange = { go("cambio/$it") },
                                 onSettings = { go("ajustes") }, onLimits = { go("limites") },
                             )
                         }
@@ -113,9 +115,14 @@ fun GastosRoot(vm: AppViewModel) {
                         }
                         composable(MOVEMENT, listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                             FullScreen {
-                                MovementScreen(
-                                    entry.arguments?.getLong("id") ?: 0, state, vm, onClose = { close(MOVEMENT) },
-                                )
+                                val id = entry.arguments?.getLong("id") ?: 0
+                                if (id == 0L) AddScreen(state, vm) { close(MOVEMENT) }
+                                else MovementScreen(id, state, vm, onClose = { close(MOVEMENT) })
+                            }
+                        }
+                        composable(EXCHANGE, listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                            FullScreen {
+                                ExchangeScreen(entry.arguments?.getLong("id") ?: 0, vm, onClose = { close(EXCHANGE) })
                             }
                         }
                     }

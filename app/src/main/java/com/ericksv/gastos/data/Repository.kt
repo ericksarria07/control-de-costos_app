@@ -61,6 +61,18 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
         }
     }
 
+    fun exchanges(month: YearMonth): Flow<List<CurrencyExchange>> =
+        dao.exchanges(month.atDay(1).toString(), month.atEndOfMonth().toString())
+
+    suspend fun exchange(id: Long): CurrencyExchange? = dao.exchange(id)
+
+    suspend fun saveExchange(item: CurrencyExchange) {
+        requireNotNull(Exchange.effectiveRate(item.usdCents, item.cordobaCents))
+        if (item.id == 0L) dao.insert(item) else dao.update(item)
+    }
+
+    suspend fun deleteExchange(item: CurrencyExchange) = dao.delete(item)
+
     val savingsTotal: Flow<SavingsTotal> = dao.savingsTotalFlow()
 
     suspend fun saveSaving(item: Saving) {
@@ -179,6 +191,7 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
             Backup(
                 BackupFormat.APP, BackupFormat.VERSION, BackupFormat.CURRENCY,
                 dao.allCategories(), dao.allMovements(), dao.allRecurring(), dao.allSavings(),
+                dao.allExchanges(),
             ),
         )
     }
@@ -186,6 +199,7 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
     /** Reemplaza todo en una sola operación: si algo falla, los datos anteriores siguen intactos. */
     suspend fun restore(backup: Backup) {
         db.withTransaction {
+            dao.clearExchanges()
             dao.clearSavings()
             dao.clearMovements()
             dao.clearRecurring()
@@ -194,6 +208,7 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
             dao.insertRecurring(backup.recurring)
             dao.insertMovements(backup.movements)
             dao.insertSavings(backup.savings)
+            dao.insertExchanges(backup.exchanges)
         }
     }
 }

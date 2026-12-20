@@ -179,6 +179,7 @@ private class AmountTransformation(private val symbol: String, private val hint:
 @Composable
 fun HeroAmountField(
     text: String, onChange: (String) -> Unit, usd: Boolean, modifier: Modifier = Modifier, showError: Boolean = false,
+    label: String = "Monto",
 ) {
     val cents = Money.parse(text)
     val error = (cents == null || cents == 0L) && (showError || text.isNotBlank() && text != "0")
@@ -195,7 +196,7 @@ fun HeroAmountField(
             val scale = (constraints.maxWidth * 0.97f / wanted).coerceAtMost(1f)
             val style = full.copy(fontSize = full.fontSize * scale)
             BasicTextField(
-                text, { onChange(it.take(16)) }, Modifier.fillMaxWidth().semantics { contentDescription = "Monto" },
+                text, { onChange(it.take(16)) }, Modifier.fillMaxWidth().semantics { contentDescription = label },
                 singleLine = true, textStyle = style, cursorBrush = SolidColor(appColors.yours),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 visualTransformation = remember(symbol, hint) { AmountTransformation(symbol, hint) },
@@ -206,7 +207,7 @@ fun HeroAmountField(
             error -> "Escribe un monto mayor que cero"
             // Solo se muestra si aporta algo, como los separadores de miles.
             preview != null && preview != symbol + text -> preview
-            else -> "Monto"
+            else -> label
         }
         Text(
             message, style = MaterialTheme.typography.bodySmall,
@@ -225,18 +226,28 @@ fun SecondaryButton(
     content = content,
 )
 
+@Composable
+fun CurrencyToggle(usd: Boolean, onChange: (Boolean) -> Unit) =
+    Choice(listOf("Córdobas", "Dólares"), if (usd) 1 else 0) { onChange(it == 1) }
+
+/** Botones para elegir una sola opción. [check] muestra la marca de la elegida; se omite si falta espacio. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun CurrencyToggle(usd: Boolean, onChange: (Boolean) -> Unit) {
+fun Choice(options: List<String>, selected: Int, check: Boolean = true, onSelect: (Int) -> Unit) {
     SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-        listOf("Córdobas" to false, "Dólares" to true).forEachIndexed { index, (label, value) ->
+        options.forEachIndexed { index, label ->
             SegmentedButton(
-                selected = usd == value, onClick = { if (usd != value) onChange(value) },
-                shape = SegmentedButtonDefaults.itemShape(index, 2),
+                selected = selected == index, onClick = { if (selected != index) onSelect(index) },
+                shape = SegmentedButtonDefaults.itemShape(index, options.size),
+                icon = { if (check) SegmentedButtonDefaults.Icon(selected == index) },
             ) { Text(label, maxLines = 1) }
         }
     }
 }
+
+@Composable
+fun Detail(text: String) =
+    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 @Composable
 fun ConfirmDialog(title: String, text: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {

@@ -3,6 +3,7 @@ package com.ericksv.gastos
 import com.ericksv.gastos.data.Backup
 import com.ericksv.gastos.data.BackupFormat
 import com.ericksv.gastos.data.Category
+import com.ericksv.gastos.data.CurrencyExchange
 import com.ericksv.gastos.data.InvalidBackupException
 import com.ericksv.gastos.data.Movement
 import com.ericksv.gastos.data.Saving
@@ -12,6 +13,7 @@ import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
 import com.ericksv.gastos.domain.Recurrence
 import com.ericksv.gastos.domain.SavingsShare
+import com.ericksv.gastos.ui.UiState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
@@ -57,6 +59,32 @@ class DomainTest {
         assertEquals(37L, Exchange.toCordobas(1, 366243))
         assertNull(Exchange.toCordobas(Money.MAX_CENTS, 366243))
         assertNull(Exchange.toCordobas(1, 1))
+    }
+
+    @Test fun `tasa y montos de un cambio`() {
+        assertEquals(365000L, Exchange.effectiveRate(10000, 365000))
+        assertEquals(366243L, Exchange.effectiveRate(10000, 366243))
+        assertEquals(10000L, Exchange.toDollars(366243, 366243))
+        assertEquals(2730L, Exchange.toDollars(100000, 366243))
+        listOf(0L to 100L, 100L to 0L, -1L to 100L, 1L to Money.MAX_CENTS).forEach { (usd, cordobas) ->
+            assertNull(Exchange.effectiveRate(usd, cordobas))
+        }
+        assertNull(Exchange.toDollars(1, 366243))
+    }
+
+    @Test fun `un cambio mueve dinero entre monedas sin tocar el saldo`() {
+        val income = Movement(1, 366243, true, 2, "2026-12-01", usdCents = 10000, rate = 366243)
+        val spent = Movement(2, 50000, false, 1, "2026-12-02")
+        val before = UiState(movements = listOf(income, spent))
+        assertEquals(listOf(-50000L, 10000L), listOf(before.cordobaBalance, before.dollarBalance))
+
+        val sold = before.copy(exchanges = listOf(CurrencyExchange(1, "2026-12-03", 10000, 365000, true)))
+        assertEquals(listOf(315000L, 0L), listOf(sold.cordobaBalance, sold.dollarBalance))
+        val bought = before.copy(exchanges = listOf(CurrencyExchange(1, "2026-12-03", 1000, 37000, false)))
+        assertEquals(listOf(-87000L, 11000L), listOf(bought.cordobaBalance, bought.dollarBalance))
+        for (state in listOf(sold, bought)) {
+            assertEquals(listOf(before.balance, before.income, before.spent), listOf(state.balance, state.income, state.spent))
+        }
     }
 
     @Test fun `valida la tasa escrita`() {
@@ -118,6 +146,7 @@ class DomainTest {
             Movement(2, 73249, false, 1, "2026-12-19", usdCents = 2000, rate = 366243),
         ), emptyList(),
         listOf(Saving(1, 73249, "2026-12-19", "banco", usdCents = 2000, rate = 366243), Saving(2, 36624, "2026-12-19", usdCents = 1000, rate = 366243, isWithdrawal = true)),
+        listOf(CurrencyExchange(1, "2026-12-19", 10000, 365000, true, "banco")),
     )
 
     @Test fun `la copia conserva los datos`() = assertEquals(good, BackupFormat.decode(BackupFormat.encode(good)))
@@ -128,7 +157,7 @@ class DomainTest {
             {"id":2,"name":"Sueldo","isIncome":true,"budgetCents":null,"archived":false}],
             "movements":[{"id":1,"amountCents":100,"isIncome":false,"categoryId":1,"date":"2026-12-19",
             "note":"pan","recurringId":null,"recurringMonth":null}],"recurring":[]}"""
-        assertEquals(good.copy(movements = good.movements.take(1), savings = emptyList()), BackupFormat.decode(old))
+        assertEquals(good.copy(movements = good.movements.take(1), savings = emptyList(), exchanges = emptyList()), BackupFormat.decode(old))
     }
 
     @Test fun `rechaza copias danadas`() {
@@ -145,6 +174,9 @@ class DomainTest {
             BackupFormat.encode(good.copy(movements = listOf(good.movements[0].copy(date = "2026-13-01")))),
             BackupFormat.encode(good.copy(movements = good.movements + good.movements)),
             BackupFormat.encode(good.copy(savings = good.savings + good.savings)),
+            BackupFormat.encode(good.copy(exchanges = good.exchanges + good.exchanges)),
+            BackupFormat.encode(good.copy(exchanges = listOf(good.exchanges[0].copy(usdCents = 0)))),
+            BackupFormat.encode(good.copy(exchanges = listOf(good.exchanges[0].copy(date = "ayer")))),
             BackupFormat.encode(good.copy(savings = good.savings.drop(1))),
             BackupFormat.encode(good.copy(savings = listOf(Saving(1, 5, "2026-12-19", isWithdrawal = true)))),
             BackupFormat.encode(good.copy(savings = listOf(good.savings[0].copy(amountCents = 1)))),

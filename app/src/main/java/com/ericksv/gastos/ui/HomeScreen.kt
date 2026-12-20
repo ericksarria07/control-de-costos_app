@@ -30,6 +30,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
+import com.ericksv.gastos.data.CurrencyExchange
 import com.ericksv.gastos.data.Movement
 import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
@@ -38,11 +39,14 @@ import kotlin.math.abs
 
 @Composable
 fun HomeScreen(
-    state: UiState, onMove: (Long) -> Unit, onOpen: (Long) -> Unit, onSettings: () -> Unit, onLimits: () -> Unit,
+    state: UiState, onMove: (Long) -> Unit, onOpen: (Long) -> Unit, onOpenExchange: (Long) -> Unit,
+    onSettings: () -> Unit, onLimits: () -> Unit,
 ) {
     if (!state.loaded) return
     val budgets = state.categories.filter { !it.archived && it.budgetCents != null }
-    val days = state.movements.groupBy { it.date }
+    val movements = state.movements.groupBy { it.date }
+    val exchanges = state.exchanges.groupBy { it.date }
+    val days = (movements.keys + exchanges.keys).sortedDescending()
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBarSpace.current)) {
         item {
             MonthSwitcher(state.month, onMove, Modifier.padding(start = 20.dp, end = 8.dp)) {
@@ -63,13 +67,14 @@ fun HomeScreen(
         if (days.isEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 20.dp)) {
-                    EmptyNote("Nada anotado este mes", "Toca + para registrar un gasto o un ingreso.")
+                    EmptyNote("Nada anotado este mes", "Toca + para registrar un gasto, un ingreso o un cambio.")
                 }
             }
         }
-        days.forEach { (date, movements) ->
+        days.forEach { date ->
             item(key = date) { SectionTitle(LocalDate.parse(date).dayLabel()) }
-            items(movements, key = { it.id }) { MovementRow(it, state) { onOpen(it.id) } }
+            items(movements[date].orEmpty(), key = { it.id }) { MovementRow(it, state) { onOpen(it.id) } }
+            items(exchanges[date].orEmpty(), key = { "c${it.id}" }) { ExchangeRow(it) { onOpenExchange(it.id) } }
         }
     }
 }
@@ -115,10 +120,6 @@ private fun MonthBar(state: UiState) {
         modifier = Modifier.padding(top = 16.dp).clearAndSetSemantics {},
     )
 }
-
-@Composable
-private fun Detail(text: String) =
-    Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
 private fun rateLabel(state: UiState): String {
     val rate = state.rate ?: return "Conéctate a internet para ver el dólar oficial"
@@ -168,6 +169,29 @@ private fun MovementRow(item: Movement, state: UiState, onClick: () -> Unit) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun ExchangeRow(item: CurrencyExchange, onClick: () -> Unit) {
+    val dollars = Money.format(item.usdCents, usd = true)
+    val cordobas = Money.format(item.cordobaCents)
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Cambio", style = MaterialTheme.typography.bodyLarge)
+            Detail(item.note.ifBlank { Exchange.effectiveRate(item.usdCents, item.cordobaCents)?.let { "A ${Exchange.format(it)}" }.orEmpty() })
+        }
+        // Lo que salió arriba y lo que entró debajo, con los mismos signos y colores que el resto de la lista.
+        Column(horizontalAlignment = Alignment.End) {
+            Text("−" + if (item.toCordobas) dollars else cordobas, style = MaterialTheme.typography.titleMedium)
+            Text(
+                "+" + if (item.toCordobas) cordobas else dollars, style = MaterialTheme.typography.titleMedium,
+                color = appColors.yours,
+            )
         }
     }
 }

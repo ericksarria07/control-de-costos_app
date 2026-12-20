@@ -24,9 +24,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -34,9 +31,11 @@ import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -52,14 +51,34 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
 
+private val types = listOf("Gasto", "Ingreso", "Cambio")
+
+/** Anotar algo nuevo: gasto, ingreso o cambio de moneda. Al pasar de uno a otro se conserva lo escrito en cada uno. */
+@Composable
+fun AddScreen(state: UiState, vm: AppViewModel, onClose: () -> Unit) {
+    var type by rememberSaveable { mutableIntStateOf(0) }
+    val toggle = @Composable { Choice(types, type, check = false) { type = it } }
+    rememberSaveableStateHolder().SaveableStateProvider(type == 2) {
+        if (type == 2) ExchangeScreen(0, vm, onClose, toggle)
+        else MovementScreen(0, state, vm, onClose, type == 1, toggle)
+    }
+}
+
+/** Al editar no se indica [newIsIncome]: el tipo sale del movimiento. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MovementScreen(id: Long, state: UiState, vm: AppViewModel, onClose: () -> Unit) {
+fun MovementScreen(
+    id: Long, state: UiState, vm: AppViewModel, onClose: () -> Unit,
+    newIsIncome: Boolean? = null, typeToggle: (@Composable () -> Unit)? = null,
+) {
     var original by remember { mutableStateOf<Movement?>(null) }
     var ready by rememberSaveable { mutableStateOf(id == 0L) }
-    var isIncome by rememberSaveable { mutableStateOf(false) }
+    var savedIsIncome by rememberSaveable { mutableStateOf(false) }
+    val isIncome = newIsIncome ?: savedIsIncome
     var amount by rememberSaveable { mutableStateOf("") }
-    var categoryId by rememberSaveable { mutableStateOf(0L) }
+    var pickedCategory by rememberSaveable { mutableStateOf(0L) }
+    // Una categoría de gasto no sirve para un ingreso, ni al revés.
+    val categoryId = pickedCategory.takeIf { id -> state.categories.any { it.id == id && it.isIncome == isIncome } } ?: 0L
     var date by rememberSaveable { mutableStateOf(LocalDate.now().toString()) }
     var note by rememberSaveable { mutableStateOf("") }
     var inUsd by rememberSaveable { mutableStateOf(false) }
@@ -70,7 +89,6 @@ fun MovementScreen(id: Long, state: UiState, vm: AppViewModel, onClose: () -> Un
     var rateDate by rememberSaveable { mutableStateOf("") }
     var tried by rememberSaveable { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
-    var pickDate by rememberSaveable { mutableStateOf(false) }
     var askDelete by rememberSaveable { mutableStateOf(false) }
     val focus = remember { FocusRequester() }
 
@@ -79,7 +97,7 @@ fun MovementScreen(id: Long, state: UiState, vm: AppViewModel, onClose: () -> Un
             val item = vm.movement(id) ?: return@LaunchedEffect onClose()
             original = item
             if (!ready) {
-                isIncome = item.isIncome
+                savedIsIncome = item.isIncome
                 amount = Money.toInput(item.usdCents ?: item.amountCents)
                 if (item.usdCents != null && item.rate != null) {
                     inUsd = true
@@ -90,7 +108,7 @@ fun MovementScreen(id: Long, state: UiState, vm: AppViewModel, onClose: () -> Un
                     rateFor = item.date
                     rateDate = saved?.date.orEmpty()
                 }
-                categoryId = item.categoryId
+                pickedCategory = item.categoryId
                 date = item.date
                 note = item.note
                 ready = true
@@ -127,15 +145,8 @@ fun MovementScreen(id: Long, state: UiState, vm: AppViewModel, onClose: () -> Un
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             HeroAmountField(amount, { amount = it }, inUsd, Modifier.focusRequester(focus), showError = tried)
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf("Gasto" to false, "Ingreso" to true).forEachIndexed { index, (label, value) ->
-                    SegmentedButton(
-                        selected = isIncome == value,
-                        onClick = { if (isIncome != value) { isIncome = value; categoryId = 0 } },
-                        shape = SegmentedButtonDefaults.itemShape(index, 2),
-                    ) { Text(label) }
-                }
-            }
+            if (typeToggle != null) typeToggle()
+            else Choice(types.take(2), if (isIncome) 1 else 0) { savedIsIncome = it == 1 }
             CurrencyToggle(inUsd) { inUsd = it }
             if (inUsd) {
                 val hint = when {
@@ -166,11 +177,8 @@ fun MovementScreen(id: Long, state: UiState, vm: AppViewModel, onClose: () -> Un
             CategoryChips(
                 state.categories.filter { it.isIncome == isIncome && (!it.archived || it.id == original?.categoryId) },
                 categoryId, missing = tried && categoryId == 0L,
-            ) { categoryId = it }
-            SecondaryButton({ pickDate = true }, Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.DateRange, null, Modifier.padding(end = 8.dp))
-                Text(LocalDate.parse(date).let { if (it == LocalDate.now()) "Hoy, ${it.fullLabel()}" else it.fullLabel() })
-            }
+            ) { pickedCategory = it }
+            DateField(date) { date = it }
             OutlinedTextField(
                 note, { note = it.take(200) }, Modifier.fillMaxWidth(), label = { Text("Nota (opcional)") },
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -198,23 +206,6 @@ fun MovementScreen(id: Long, state: UiState, vm: AppViewModel, onClose: () -> Un
         ) { Text("Guardar", Modifier.padding(vertical = 6.dp)) }
     }
 
-    if (pickDate) {
-        val picker = rememberDatePickerState(
-            LocalDate.parse(date).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
-        )
-        DatePickerDialog(
-            onDismissRequest = { pickDate = false },
-            confirmButton = {
-                TextButton({
-                    picker.selectedDateMillis?.let {
-                        date = Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString()
-                    }
-                    pickDate = false
-                }) { Text("Aceptar") }
-            },
-            dismissButton = { TextButton({ pickDate = false }) { Text("Cancelar") } },
-        ) { DatePicker(picker) }
-    }
     if (askDelete) {
         ConfirmDialog("¿Borrar este movimiento?", "No se puede deshacer.", "Borrar", { askDelete = false }) {
             original?.let { vm.deleteMovement(it, onClose) }
@@ -236,5 +227,32 @@ fun CategoryChips(categories: List<Category>, selected: Long, missing: Boolean, 
                 FilterChip(selected == it.id, { onSelect(it.id) }, label = { Text(it.name) })
             }
         }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun DateField(date: String, onChange: (String) -> Unit) {
+    var pickDate by rememberSaveable { mutableStateOf(false) }
+    SecondaryButton({ pickDate = true }, Modifier.fillMaxWidth()) {
+        Icon(Icons.Default.DateRange, null, Modifier.padding(end = 8.dp))
+        Text(LocalDate.parse(date).let { if (it == LocalDate.now()) "Hoy, ${it.fullLabel()}" else it.fullLabel() })
+    }
+    if (pickDate) {
+        val picker = rememberDatePickerState(
+            LocalDate.parse(date).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+        )
+        DatePickerDialog(
+            onDismissRequest = { pickDate = false },
+            confirmButton = {
+                TextButton({
+                    picker.selectedDateMillis?.let {
+                        onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString())
+                    }
+                    pickDate = false
+                }) { Text("Aceptar") }
+            },
+            dismissButton = { TextButton({ pickDate = false }) { Text("Cancelar") } },
+        ) { DatePicker(picker) }
     }
 }
