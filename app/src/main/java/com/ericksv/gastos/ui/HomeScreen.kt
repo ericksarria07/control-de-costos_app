@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -40,7 +41,7 @@ import kotlin.math.abs
 @Composable
 fun HomeScreen(
     state: UiState, onMove: (Long) -> Unit, onOpen: (Long) -> Unit, onOpenExchange: (Long) -> Unit,
-    onSettings: () -> Unit, onLimits: () -> Unit,
+    onSearch: () -> Unit, onSettings: () -> Unit, onLimits: () -> Unit,
 ) {
     if (!state.loaded) return
     val budgets = state.categories.filter { !it.archived && it.budgetCents != null }
@@ -50,6 +51,7 @@ fun HomeScreen(
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBarSpace.current)) {
         item {
             MonthSwitcher(state.month, onMove, Modifier.padding(start = 20.dp, end = 8.dp)) {
+                IconButton(onSearch) { Icon(Icons.Default.Search, "Buscar") }
                 IconButton(onSettings) { Icon(Icons.Default.Settings, "Ajustes") }
             }
         }
@@ -142,7 +144,7 @@ fun SectionTitle(text: String) = Text(
 )
 
 @Composable
-private fun MovementRow(item: Movement, state: UiState, onClick: () -> Unit) {
+fun MovementRow(item: Movement, state: UiState, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,

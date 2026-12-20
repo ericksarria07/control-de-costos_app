@@ -27,6 +27,10 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
     val categories: Flow<List<Category>> = dao.categories()
     val recurring: Flow<List<Recurring>> = dao.recurring()
 
+    /** Los de todos los meses, para buscar. */
+    val everyMovement: Flow<List<Movement>> = dao.everyMovement()
+    val everyExchange: Flow<List<CurrencyExchange>> = dao.everyExchange()
+
     /** La tasa guardada más cercana a [date], que se actualiza sola al descargar otra. */
     fun rate(date: LocalDate): Flow<Rate?> = dao.nearestRateFlow(date.toString())
 

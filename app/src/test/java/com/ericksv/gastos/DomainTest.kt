@@ -13,10 +13,13 @@ import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
 import com.ericksv.gastos.domain.Recurrence
 import com.ericksv.gastos.domain.SavingsShare
+import com.ericksv.gastos.domain.Search
 import com.ericksv.gastos.ui.UiState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 import java.time.YearMonth
@@ -85,6 +88,15 @@ class DomainTest {
         for (state in listOf(sold, bought)) {
             assertEquals(listOf(before.balance, before.income, before.spent), listOf(state.balance, state.income, state.spent))
         }
+    }
+
+    @Test fun `busca sin tildes, por palabras y por monto`() {
+        val text = Search.normalize("Comida Café con leche en la Ñoquería")
+        val amounts = listOf(45050L, 123400L)
+        listOf("cafe", "CAFÉ", "comida leche", "ñoq", "noq", "450", "450.5", "450.50", "450,50", "1234", "1,234", "c$450", "cafe 450", " ")
+            .forEach { assertTrue(it, Search.matches(it, text, amounts)) }
+        listOf("taxi", "cafe taxi", "45", "451", "450.6", "cafe 99", "$").forEach { assertFalse(it, Search.matches(it, text, amounts)) }
+        assertTrue(Search.matches("us$20", "", listOf(73249L, 2000L)))
     }
 
     @Test fun `valida la tasa escrita`() {
