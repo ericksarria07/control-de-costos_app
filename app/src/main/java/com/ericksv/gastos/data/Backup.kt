@@ -17,13 +17,14 @@ data class Backup(
     val movements: List<Movement>,
     val recurring: List<Recurring>,
     val savings: List<Saving> = emptyList(),
+    val exchanges: List<CurrencyExchange> = emptyList(),
 )
 
 class InvalidBackupException(message: String) : Exception(message)
 
 object BackupFormat {
     const val APP = "com.ericksv.gastos"
-    const val VERSION = 4
+    const val VERSION = 5
     const val CURRENCY = "NIO"
     private val json = Json { encodeDefaults = true; prettyPrint = true }
 
@@ -82,6 +83,10 @@ object BackupFormat {
             } &&
             b.savings.filter { it.usdCents == null }.sumOf { if (it.isWithdrawal) -it.amountCents else it.amountCents } >= 0 &&
             b.savings.sumOf { (it.usdCents ?: 0) * if (it.isWithdrawal) -1 else 1 } >= 0 &&
+            b.exchanges.map { it.id }.toSet().size == b.exchanges.size &&
+            b.exchanges.all {
+                it.id > 0 && dateOk(it.date) && Exchange.effectiveRate(it.usdCents, it.cordobaCents) != null
+            } &&
             b.movements.filter { it.recurringId != null && it.recurringMonth != null }
                 .groupBy { it.recurringId to it.recurringMonth }.all { it.value.size == 1 }
     }

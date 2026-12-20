@@ -66,6 +66,17 @@ interface GastosDao {
     @Delete suspend fun delete(item: Saving)
     @Query("DELETE FROM savings") suspend fun clearSavings()
 
+    @Query("SELECT * FROM exchanges WHERE date >= :from AND date <= :to ORDER BY date DESC, id DESC")
+    fun exchanges(from: String, to: String): Flow<List<CurrencyExchange>>
+
+    @Query("SELECT * FROM exchanges WHERE id = :id") suspend fun exchange(id: Long): CurrencyExchange?
+    @Query("SELECT * FROM exchanges ORDER BY id") suspend fun allExchanges(): List<CurrencyExchange>
+    @Insert suspend fun insert(item: CurrencyExchange): Long
+    @Insert suspend fun insertExchanges(items: List<CurrencyExchange>)
+    @Update suspend fun update(item: CurrencyExchange)
+    @Delete suspend fun delete(item: CurrencyExchange)
+    @Query("DELETE FROM exchanges") suspend fun clearExchanges()
+
     @Query("SELECT * FROM rates WHERE date = :date") suspend fun rate(date: String): Rate?
 
     /** La del día; si falta, la anterior más cercana, y si no hay, la siguiente. */
@@ -109,10 +120,11 @@ interface GastosDao {
 }
 
 @Database(
-    entities = [Category::class, Movement::class, Recurring::class, Rate::class, Saving::class],
-    version = 4,
+    entities = [Category::class, Movement::class, Recurring::class, Rate::class, Saving::class, CurrencyExchange::class],
+    version = 5,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5),
     ],
 )
 abstract class GastosDatabase : RoomDatabase() {

@@ -11,6 +11,7 @@ import com.ericksv.gastos.GastosApp
 import com.ericksv.gastos.data.Backup
 import com.ericksv.gastos.data.BackupFormat
 import com.ericksv.gastos.data.Category
+import com.ericksv.gastos.data.CurrencyExchange
 import com.ericksv.gastos.data.InvalidBackupException
 import com.ericksv.gastos.data.MonthNet
 import com.ericksv.gastos.data.Movement
@@ -48,6 +49,7 @@ data class UiState(
     val savings: List<Saving> = emptyList(),
     val history: List<MonthNet> = emptyList(),
     val savingsTotal: SavingsTotal = SavingsTotal(),
+    val exchanges: List<CurrencyExchange> = emptyList(),
     val loaded: Boolean = false,
 ) {
     val income = movements.filter { it.isIncome }.sumOf { it.amountCents }
@@ -61,9 +63,13 @@ data class UiState(
     val savingsInCordobas: Long? = if (savingsTotal.dollars == 0L) savingsTotal.cordobas
     else rate?.let { Exchange.toCordobas(savingsTotal.dollars, it.value) }?.plus(savingsTotal.cordobas)
     private val dollars = movements.filter { it.usdCents != null }
-    val hasDollars = dollars.isNotEmpty()
-    val dollarBalance = dollars.sumOf { (it.usdCents ?: 0) * if (it.isIncome) 1 else -1 }
-    val cordobaBalance = movements.filter { it.usdCents == null }.sumOf { it.amountCents * if (it.isIncome) 1 else -1 }
+    val hasDollars = dollars.isNotEmpty() || exchanges.isNotEmpty()
+
+    // Los cambios pasan dinero de una moneda a la otra; por eso solo aparecen aquí y no en [balance].
+    val dollarBalance = dollars.sumOf { (it.usdCents ?: 0) * if (it.isIncome) 1 else -1 } +
+        exchanges.sumOf { if (it.toCordobas) -it.usdCents else it.usdCents }
+    val cordobaBalance = movements.filter { it.usdCents == null }.sumOf { it.amountCents * if (it.isIncome) 1 else -1 } +
+        exchanges.sumOf { if (it.toCordobas) it.cordobaCents else -it.cordobaCents }
     val names: Map<Long, String> = categories.associate { it.id to it.name }
     val spentByCategory: Map<Long, Long> = movements.filter { !it.isIncome }
         .groupBy { it.categoryId }.mapValues { (_, items) -> items.sumOf { it.amountCents } }
@@ -78,9 +84,9 @@ class AppViewModel(private val repo: Repository) : ViewModel() {
     @OptIn(ExperimentalCoroutinesApi::class)
     private val monthState = month.flatMapLatest { m ->
         combine(
-            repo.movements(m), repo.savings(m), repo.monthNets(m, HISTORY_MONTHS), repo.savingsTotal,
-        ) { movements, savings, history, total ->
-            UiState(m, movements, savings = savings, history = history, savingsTotal = total)
+            repo.movements(m), repo.savings(m), repo.monthNets(m, HISTORY_MONTHS), repo.savingsTotal, repo.exchanges(m),
+        ) { movements, savings, history, total, exchanges ->
+            UiState(m, movements, savings = savings, history = history, savingsTotal = total, exchanges = exchanges)
         }
     }
 
@@ -113,6 +119,7 @@ class AppViewModel(private val repo: Repository) : ViewModel() {
     fun moveMonth(delta: Long) { month.value = month.value.plusMonths(delta) }
 
     suspend fun movement(id: Long) = repo.movement(id)
+    suspend fun exchange(id: Long) = repo.exchange(id)
     suspend fun officialRate(date: LocalDate) = repo.officialRate(date)
     suspend fun savedRate(date: LocalDate) = repo.savedRate(date)
 
@@ -135,6 +142,19 @@ class AppViewModel(private val repo: Repository) : ViewModel() {
         repo.deleteMovement(item)
         onDeleted()
         say("Movimiento borrado")
+    }
+
+    fun saveExchange(item: CurrencyExchange, onSaved: () -> Unit, onFailed: () -> Unit) = launchSafely(onFailed) {
+        repo.saveExchange(item)
+        month.value = YearMonth.from(LocalDate.parse(item.date))
+        onSaved()
+        say("Cambio guardado")
+    }
+
+    fun deleteExchange(item: CurrencyExchange, onDeleted: () -> Unit) = launchSafely {
+        repo.deleteExchange(item)
+        onDeleted()
+        say("Cambio borrado")
     }
 
     fun saveSaving(item: Saving) = launchSafely {

@@ -84,6 +84,18 @@ data class Saving(
     @ColumnInfo(defaultValue = "0") val isWithdrawal: Boolean = false,
 )
 
+/** Cambio de dólares a córdobas si [toCordobas], o al revés. No es un gasto ni un ingreso. */
+@Serializable
+@Entity(tableName = "exchanges", indices = [Index("date")])
+data class CurrencyExchange(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val date: String,
+    val usdCents: Long,
+    val cordobaCents: Long,
+    val toCordobas: Boolean,
+    val note: String = "",
+)
+
 /** Lo ahorrado en todos los meses menos los retiros, cada moneda por su lado. */
 data class SavingsTotal(val cordobas: Long = 0, val dollars: Long = 0)
 

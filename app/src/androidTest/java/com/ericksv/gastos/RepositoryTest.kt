@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.ericksv.gastos.data.BackupFormat
 import com.ericksv.gastos.data.Category
+import com.ericksv.gastos.data.CurrencyExchange
 import com.ericksv.gastos.data.GastosDatabase
 import com.ericksv.gastos.data.Movement
 import com.ericksv.gastos.data.NotEnoughSavingsException
@@ -103,7 +104,9 @@ class RepositoryTest {
         repo.saveMovement(Movement(amountCents = 1999, isIncome = false, categoryId = c, date = "2026-12-05", note = "ñ €"))
         repo.saveRecurring(Recurring(name = "Streaming", amountCents = 1000, categoryId = c, day = 2, firstMonth = "2026-12", inUsd = true), today)
         repo.saveSaving(Saving(amountCents = 73249, date = "2026-12-19", usdCents = 2000, rate = 366243))
+        repo.saveExchange(CurrencyExchange(date = "2026-12-19", usdCents = 10000, cordobaCents = 365000, toCordobas = true))
         val copy = repo.exportBackup()
+        repo.deleteExchange(repo.exchanges(december).first().single())
         repo.deleteSaving(repo.savings(december).first().single())
         repo.movements(december).first().forEach { repo.deleteMovement(it) }
         repo.restore(BackupFormat.decode(copy))

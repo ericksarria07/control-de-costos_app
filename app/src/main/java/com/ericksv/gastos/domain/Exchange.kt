@@ -30,6 +30,19 @@ object Exchange {
             .setScale(0, RoundingMode.HALF_UP)
             .takeIf { it >= BigDecimal.ONE && it <= BigDecimal.valueOf(Money.MAX_CENTS) }?.toLong()
 
+    /** Dólares que corresponden a [cordobaCents], con los mismos topes. */
+    fun toDollars(cordobaCents: Long, rate: Long): Long? =
+        BigDecimal.valueOf(cordobaCents).divide(BigDecimal.valueOf(rate, DECIMALS), 0, RoundingMode.HALF_UP)
+            .takeIf { it >= BigDecimal.ONE && it <= BigDecimal.valueOf(Money.MAX_CENTS) }?.toLong()
+
+    /** Tasa a la que salió un cambio, o null si los montos no son válidos. */
+    fun effectiveRate(usdCents: Long, cordobaCents: Long): Long? {
+        if (usdCents !in 1..Money.MAX_CENTS || cordobaCents !in 1..Money.MAX_CENTS) return null
+        return BigDecimal.valueOf(cordobaCents).movePointRight(DECIMALS)
+            .divide(BigDecimal.valueOf(usdCents), 0, RoundingMode.HALF_UP)
+            .takeIf { it <= BigDecimal.valueOf(MAX_RATE) }?.toLong()?.takeIf(::isValid)
+    }
+
     private val day = Regex("<Fecha>([0-9]{4}-[0-9]{2}-[0-9]{2})</Fecha>\\s*<Valor>([0-9.]+)</Valor>")
 
     /** Lee la respuesta del Banco Central: fecha y tasa de cada día de [month]. Ignora lo que no sea válido. */
