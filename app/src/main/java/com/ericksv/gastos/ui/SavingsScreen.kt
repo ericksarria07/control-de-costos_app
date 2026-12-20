@@ -58,6 +58,7 @@ import com.ericksv.gastos.data.MonthNet
 import com.ericksv.gastos.data.Saving
 import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
+import com.ericksv.gastos.domain.MonthValue
 import com.ericksv.gastos.domain.SavingsShare
 import java.time.LocalDate
 import java.time.YearMonth
@@ -85,7 +86,12 @@ fun SavingsScreen(state: UiState, vm: AppViewModel) {
             }
         }
         item { SectionTitle("Lo que te sobró en los últimos 6 meses") }
-        item { HistoryBars(state.history, state.month, Modifier.padding(horizontal = 20.dp)) }
+        item {
+            MonthBars(
+                state.history.map { MonthValue(YearMonth.parse(it.month), it.net) }, state.month, appColors.yours, appColors.soft,
+                onPick = vm::showMonth, modifier = Modifier.padding(horizontal = 20.dp),
+            )
+        }
         if (state.savings.isNotEmpty()) item { SectionTitle("Movimientos de tu ahorro este mes") }
         items(state.savings, key = { it.id }) { item ->
             Row(
@@ -216,58 +222,6 @@ private fun LegendRow(color: Color, label: String, value: String) {
         Box(Modifier.size(12.dp).background(color, CircleShape))
         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
         Text(value, style = MaterialTheme.typography.titleMedium)
-    }
-}
-
-/** Barras hacia arriba si sobró y hacia abajo si faltó. Todas comparten la misma escala. */
-@Composable
-private fun HistoryBars(history: List<MonthNet>, selected: YearMonth, modifier: Modifier) {
-    val up = history.maxOfOrNull { it.net }?.coerceAtLeast(0) ?: 0
-    val down = history.minOfOrNull { it.net }?.coerceAtMost(0)?.let(::abs) ?: 0
-    val range = (up + down).coerceAtLeast(1)
-    var shown by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-    val grow by animateFloatAsState(if (shown) 1f else 0f, tween(900, easing = FastOutSlowInEasing), label = "barras")
-    val strong = appColors.yours
-    val soft = appColors.soft
-    val negative = MaterialTheme.colorScheme.error
-    val axis = MaterialTheme.colorScheme.outlineVariant
-    val summary = history.joinToString { "${YearMonth.parse(it.month).label()}: ${Money.format(it.net)}" }
-    Column(modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = summary }) {
-        Canvas(Modifier.fillMaxWidth().padding(top = 8.dp).height(140.dp)) {
-            val slot = size.width / history.size.coerceAtLeast(1)
-            val width = slot * 0.56f
-            val zero = size.height * up / range
-            val radius = CornerRadius(6.dp.toPx())
-            history.forEachIndexed { index, item ->
-                val height = size.height * abs(item.net) / range * grow
-                val color = when {
-                    item.net < 0 -> negative
-                    item.month == selected.toString() -> strong
-                    else -> soft
-                }
-                drawRoundRect(
-                    color, Offset(slot * index + (slot - width) / 2, if (item.net < 0) zero else zero - height),
-                    Size(width, height), radius,
-                )
-            }
-            drawLine(axis, Offset(0f, zero), Offset(size.width, zero), 1.dp.toPx())
-        }
-        Row(Modifier.padding(top = 6.dp)) {
-            history.forEach { item ->
-                val current = item.month == selected.toString()
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        YearMonth.parse(item.month).shortLabel(), maxLines = 1, style = MaterialTheme.typography.labelMedium,
-                        fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
-                    )
-                    Text(
-                        Money.compact(item.net), maxLines = 1, style = MaterialTheme.typography.labelSmall,
-                        color = if (item.net < 0) negative else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
     }
 }
 

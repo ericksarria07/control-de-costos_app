@@ -1,5 +1,7 @@
 package com.ericksv.gastos
 
+import com.ericksv.gastos.domain.Spending
+import com.ericksv.gastos.domain.CategoryMonth
 import com.ericksv.gastos.domain.CopyReminder
 import com.ericksv.gastos.data.Backup
 import com.ericksv.gastos.data.BackupFormat
@@ -205,5 +207,18 @@ class DomainTest {
         assertTrue(CopyReminder.isDue(start.plusDays(10), start, start.plusDays(24)))
         // Si se atrasa el reloj, no avisa.
         assertFalse(CopyReminder.isDue(start.plusDays(10), start, start))
+    }
+
+    @Test fun `gasto por mes con meses vacios en cero`() {
+        val rows = listOf(CategoryMonth("2026-12", 1, 500), CategoryMonth("2026-12", 2, 250), CategoryMonth("2026-10", 1, 100))
+        assertEquals(listOf(0L, 100L, 0L, 750L), Spending.months(rows, YearMonth.of(2026, 12), 4).map { it.cents })
+        assertEquals(YearMonth.of(2026, 9), Spending.months(emptyList(), YearMonth.of(2026, 12), 4).first().month)
+        assertEquals(mapOf(1L to 600L, 2L to 250L), Spending.byCategory(rows))
+    }
+
+    @Test fun `compara hasta el mismo dia si el mes sigue en curso`() {
+        assertEquals(20, Spending.comparedUntil(YearMonth.of(2026, 12), LocalDate.of(2026, 12, 20)))
+        assertEquals(28, Spending.comparedUntil(YearMonth.of(2027, 3), LocalDate.of(2027, 3, 31)))
+        assertEquals(30, Spending.comparedUntil(YearMonth.of(2026, 12), LocalDate.of(2027, 1, 5)))
     }
 }

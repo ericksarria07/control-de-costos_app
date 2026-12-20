@@ -1,10 +1,20 @@
 package com.ericksv.gastos.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.navigation.NavBackStackEntry
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -56,6 +66,12 @@ fun GastosRoot(vm: AppViewModel) {
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(vm) {
+        vm.feel.collect {
+            haptics.performHapticFeedback(if (it == Feel.WARNING) HapticFeedbackType.Reject else HapticFeedbackType.Confirm)
+        }
+    }
 
     val tabs = listOf(
         Tab("inicio", "Inicio", ImageVector.vectorResource(R.drawable.ic_home)),
@@ -90,7 +106,12 @@ fun GastosRoot(vm: AppViewModel) {
                 CompositionLocalProvider(LocalBarSpace provides barSpace) {
                     NavHost(
                         nav, "inicio",
-                        Modifier.fillMaxSize().windowInsetsPadding(
+                        enterTransition = { fadeIn(tween(QUICK)) },
+                        // La pantalla de abajo se queda quieta mientras otra pasa por encima, y al volver ya está ahí.
+                        exitTransition = { if (targetState.slides()) stay() else fadeOut(tween(QUICK)) },
+                        popEnterTransition = { if (initialState.slides()) back() else fadeIn(tween(QUICK)) },
+                        popExitTransition = { fadeOut(tween(QUICK)) },
+                        modifier = Modifier.fillMaxSize().windowInsetsPadding(
                             WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
                         ),
                     ) {
@@ -101,12 +122,12 @@ fun GastosRoot(vm: AppViewModel) {
                                 copyDue = copy.due, onSearch = { go("buscar") }, onSettings = { go("ajustes") }, onLimits = { go("limites") },
                             )
                         }
-                        composable("resumen") { SummaryScreen(state, vm::moveMonth) }
+                        composable("resumen") { SummaryScreen(state, vm::moveMonth, vm::showMonth, onOpen = { go("movimiento/$it") }) }
                         composable("ahorro") { SavingsScreen(state, vm) }
                         composable("fijos") {
                             RecurringScreen(state, vm::saveRecurring, vm::deleteRecurring, vm::setRecurringActive)
                         }
-                        composable("buscar") {
+                        composable("buscar", enterTransition = fromRight, popExitTransition = toRight) {
                             FullScreen {
                                 SearchScreen(
                                     state, vm, onBack = { close("buscar") },
@@ -114,22 +135,22 @@ fun GastosRoot(vm: AppViewModel) {
                                 )
                             }
                         }
-                        composable("limites") {
+                        composable("limites", enterTransition = fromRight, popExitTransition = toRight) {
                             FullScreen { BudgetsScreen(state, vm::moveMonth, vm::setBudget, onBack = { close("limites") }) }
                         }
-                        composable("ajustes") {
+                        composable("ajustes", enterTransition = fromRight, popExitTransition = toRight) {
                             FullScreen {
                                 SettingsScreen(state, vm, onBack = { close("ajustes") }, onLimits = { go("limites") })
                             }
                         }
-                        composable(MOVEMENT, listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                        composable(MOVEMENT, listOf(navArgument("id") { type = NavType.LongType }), enterTransition = fromBelow, popExitTransition = toBelow) { entry ->
                             FullScreen {
                                 val id = entry.arguments?.getLong("id") ?: 0
                                 if (id == 0L) AddScreen(state, vm) { close(MOVEMENT) }
                                 else MovementScreen(id, state, vm, onClose = { close(MOVEMENT) })
                             }
                         }
-                        composable(EXCHANGE, listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                        composable(EXCHANGE, listOf(navArgument("id") { type = NavType.LongType }), enterTransition = fromBelow, popExitTransition = toBelow) { entry ->
                             FullScreen {
                                 ExchangeScreen(entry.arguments?.getLong("id") ?: 0, vm, onClose = { close(EXCHANGE) })
                             }
@@ -162,6 +183,27 @@ fun GastosRoot(vm: AppViewModel) {
     }
 }
 
-/** Pantallas sin barra de pestañas: solo respetan los botones del teléfono. */
+/** Pantallas sin barra de pestañas: tapan por completo la de abajo y solo respetan los botones del teléfono. */
 @Composable
-private fun FullScreen(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize().navigationBarsPadding()) { content() }
+private fun FullScreen(content: @Composable () -> Unit) =
+    Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).navigationBarsPadding()) { content() }
+
+private const val QUICK = 160
+private const val SLIDE = 320
+
+private typealias Enter = AnimatedContentTransitionScope<NavBackStackEntry>.() -> EnterTransition
+private typealias Exit = AnimatedContentTransitionScope<NavBackStackEntry>.() -> ExitTransition
+
+/** Anotar y editar suben desde abajo, como una hoja, y bajan al cerrarse. */
+private val fromBelow: Enter = { slideInVertically(tween(SLIDE)) { it } }
+private val toBelow: Exit = { slideOutVertically(tween(SLIDE - 60)) { it } }
+
+/** Buscar, Ajustes y Límites entran desde la derecha y salen por ahí. */
+private val fromRight: Enter = { slideInHorizontally(tween(SLIDE)) { it } }
+private val toRight: Exit = { slideOutHorizontally(tween(SLIDE - 60)) { it } }
+
+private fun stay() = fadeOut(tween(SLIDE), targetAlpha = 0.999f)
+private fun back() = fadeIn(tween(SLIDE), initialAlpha = 0.999f)
+
+/** Pantallas que entran deslizándose sobre la anterior. */
+private fun NavBackStackEntry.slides() = destination.route in setOf("buscar", "limites", "ajustes", MOVEMENT, EXCHANGE)

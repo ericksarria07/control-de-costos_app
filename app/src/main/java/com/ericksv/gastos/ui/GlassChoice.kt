@@ -29,6 +29,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
@@ -68,6 +70,7 @@ fun Choice(
     motion: List<State<Float>> = rememberChoiceMotion(options.size, selected), onSelect: (Int) -> Unit,
 ) {
     val track = appColors.glass
+    val haptics = LocalHapticFeedback.current
     val edge = appColors.choiceEdge
     BoxWithConstraints(
         modifier.fillMaxWidth().height(ChoiceHeight).background(track, CircleShape).border(1.dp, edge, CircleShape)
@@ -108,7 +111,10 @@ fun Choice(
                 val scale by pressScale(interaction, pressed = 0.94f)
                 Box(
                     Modifier.selectable(index == selected, interaction, indication = null, role = Role.RadioButton) {
-                        if (index != selected) onSelect(index)
+                        if (index != selected) {
+                            haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            onSelect(index)
+                        }
                     },
                     Alignment.Center,
                 ) {
