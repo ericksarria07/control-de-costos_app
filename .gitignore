@@ -14,3 +14,5 @@ keystore.properties
 signing.properties
 # Copias de seguridad exportadas (datos personales)
 gastos-copia-*.json
+# Archivo de Google con la clave del cliente: la app no lo usa y nunca va al repositorio
+client_secret*.json

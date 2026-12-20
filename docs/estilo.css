@@ -1,0 +1,17 @@
+@font-face { font-family: Archivo; src: url(archivo.ttf) format("truetype"); font-weight: 100 900; font-display: swap; }
+:root { --tinta: #000; --suave: #55617a; --azul: #1447e6; --fondo: #fff; --linea: #d3dcee; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --tinta: #fff; --suave: #98a4bc; --azul: #4d82ff; --fondo: #000; --linea: #26324a; } }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--fondo); color: var(--tinta); font: 17px/1.6 Archivo, system-ui, sans-serif; }
+main { max-width: 40rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+.marca { font-weight: 800; font-size: 1.05rem; letter-spacing: -0.01em; color: var(--tinta); text-decoration: none; }
+.marca span { color: var(--azul); }
+h1 { font-size: clamp(2.2rem, 8vw, 3.2rem); line-height: 1.05; letter-spacing: -0.03em; font-weight: 800; margin: 2.5rem 0 1rem; }
+h2 { font-size: 1.2rem; letter-spacing: -0.01em; margin: 2.5rem 0 0.5rem; }
+p, li { color: var(--tinta); }
+.nota { color: var(--suave); }
+ul { padding-left: 1.2rem; }
+li { margin: 0.35rem 0; }
+a { color: var(--azul); text-underline-offset: 0.15em; }
+a:focus-visible { outline: 2px solid var(--azul); outline-offset: 3px; border-radius: 2px; }
+footer { margin-top: 3.5rem; padding-top: 1.25rem; border-top: 1px solid var(--linea); color: var(--suave); font-size: 0.9rem; }
