@@ -47,6 +47,22 @@ interface GastosDao {
     @Query("SELECT * FROM movements ORDER BY id") suspend fun allMovements(): List<Movement>
     @Query("SELECT * FROM recurring ORDER BY id") suspend fun allRecurring(): List<Recurring>
 
+    @Query("SELECT * FROM savings WHERE date >= :from AND date <= :to ORDER BY date DESC, id DESC")
+    fun savings(from: String, to: String): Flow<List<Saving>>
+
+    @Query(
+        "SELECT substr(date, 1, 7) AS month, SUM(CASE WHEN isIncome THEN amountCents ELSE -amountCents END) AS net " +
+            "FROM movements WHERE date >= :from AND date <= :to GROUP BY substr(date, 1, 7)",
+    )
+    fun monthNets(from: String, to: String): Flow<List<MonthNet>>
+
+    @Query("SELECT * FROM savings ORDER BY id") suspend fun allSavings(): List<Saving>
+    @Insert suspend fun insert(item: Saving): Long
+    @Insert suspend fun insertSavings(items: List<Saving>)
+    @Update suspend fun update(item: Saving)
+    @Delete suspend fun delete(item: Saving)
+    @Query("DELETE FROM savings") suspend fun clearSavings()
+
     @Query("SELECT * FROM rates WHERE date = :date") suspend fun rate(date: String): Rate?
 
     /** La del día; si falta, la anterior más cercana, y si no hay, la siguiente. */
@@ -83,9 +99,9 @@ interface GastosDao {
 }
 
 @Database(
-    entities = [Category::class, Movement::class, Recurring::class, Rate::class],
-    version = 2,
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    entities = [Category::class, Movement::class, Recurring::class, Rate::class, Saving::class],
+    version = 3,
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class GastosDatabase : RoomDatabase() {
     abstract fun dao(): GastosDao

@@ -44,6 +44,7 @@ fun GastosRoot(vm: AppViewModel) {
     val tabs = listOf(
         Tab("inicio", "Inicio", Icons.Default.Home),
         Tab("resumen", "Resumen", ImageVector.vectorResource(R.drawable.ic_chart)),
+        Tab("ahorro", "Ahorro", ImageVector.vectorResource(R.drawable.ic_savings)),
         Tab("presupuestos", "Límites", ImageVector.vectorResource(R.drawable.ic_budget)),
         Tab("fijos", "Fijos", Icons.Default.Refresh),
     )
@@ -89,6 +90,7 @@ fun GastosRoot(vm: AppViewModel) {
                 )
             }
             composable("resumen") { SummaryScreen(state, vm::moveMonth) }
+            composable("ahorro") { SavingsScreen(state, vm) }
             composable("presupuestos") { BudgetsScreen(state, vm::moveMonth, vm::setBudget) }
             composable("fijos") {
                 RecurringScreen(state, vm::saveRecurring, vm::deleteRecurring, vm::setRecurringActive)

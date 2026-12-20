@@ -21,7 +21,7 @@ class MigrationTest {
             db.execSQL("INSERT INTO recurring (id, name, amountCents, categoryId, day, firstMonth, active) VALUES (1, 'Renta', 500, 1, 1, '2026-12', 1)")
             db.execSQL("INSERT INTO movements (id, amountCents, isIncome, categoryId, date, note, recurringId, recurringMonth) VALUES (1, 1250, 0, 1, '2026-12-19', 'pan', 1, '2026-12')")
         }
-        helper.runMigrationsAndValidate("migracion", 2, true).use { db ->
+        helper.runMigrationsAndValidate("migracion", 3, true).use { db ->
             db.query("SELECT amountCents, note, recurringId, usdCents, rate FROM movements").use {
                 assertTrue(it.moveToFirst())
                 assertEquals(1250L, it.getLong(0))

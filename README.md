@@ -1,6 +1,6 @@
 # Mis gastos
 
-App de Android para llevar el control de gastos, ingresos, presupuestos y pagos fijos. Los datos se guardan solo en el teléfono.
+App de Android para llevar el control de gastos, ingresos, ahorro, presupuestos y pagos fijos. Los datos se guardan solo en el teléfono.
 
 La moneda principal es el córdoba y se puede anotar en dólares. La app usa internet solo para consultar la tasa oficial del Banco Central de Nicaragua; nunca envía tus movimientos.
 

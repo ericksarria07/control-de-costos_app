@@ -16,13 +16,14 @@ data class Backup(
     val categories: List<Category>,
     val movements: List<Movement>,
     val recurring: List<Recurring>,
+    val savings: List<Saving> = emptyList(),
 )
 
 class InvalidBackupException(message: String) : Exception(message)
 
 object BackupFormat {
     const val APP = "com.ericksv.gastos"
-    const val VERSION = 2
+    const val VERSION = 3
     const val CURRENCY = "NIO"
     private val json = Json { encodeDefaults = true; prettyPrint = true }
 
@@ -43,11 +44,10 @@ object BackupFormat {
         return backup.copy(version = VERSION, currency = CURRENCY)
     }
 
-    private fun dollarsOk(item: Movement): Boolean {
-        if (item.usdCents == null && item.rate == null) return true
-        val usd = item.usdCents ?: return false
-        val rate = item.rate ?: return false
-        return usd in 1..Money.MAX_CENTS && Exchange.isValid(rate) && Exchange.toCordobas(usd, rate) == item.amountCents
+    private fun dollarsOk(cents: Long, usd: Long?, rate: Long?): Boolean {
+        if (usd == null && rate == null) return true
+        if (usd == null || rate == null) return false
+        return usd in 1..Money.MAX_CENTS && Exchange.isValid(rate) && Exchange.toCordobas(usd, rate) == cents
     }
 
     private fun isConsistent(b: Backup): Boolean {
@@ -72,9 +72,13 @@ object BackupFormat {
             b.movements.all {
                 it.id > 0 && amountOk(it.amountCents) && dateOk(it.date) &&
                     categories[it.categoryId]?.isIncome == it.isIncome &&
-                    dollarsOk(it) &&
+                    dollarsOk(it.amountCents, it.usdCents, it.rate) &&
                     (it.recurringId == null || it.recurringId in recurringIds) &&
                     (it.recurringMonth == null || monthOk(it.recurringMonth))
+            } &&
+            b.savings.map { it.id }.toSet().size == b.savings.size &&
+            b.savings.all {
+                it.id > 0 && amountOk(it.amountCents) && dateOk(it.date) && dollarsOk(it.amountCents, it.usdCents, it.rate)
             } &&
             b.movements.filter { it.recurringId != null && it.recurringMonth != null }
                 .groupBy { it.recurringId to it.recurringMonth }.all { it.value.size == 1 }
