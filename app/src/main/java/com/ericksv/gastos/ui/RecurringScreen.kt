@@ -45,7 +45,7 @@ fun RecurringScreen(
     if (!state.loaded) return
     // -1: cerrado, 0: nuevo, otro: id que se edita
     var editing by rememberSaveable { mutableStateOf(-1L) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(vertical = 12.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 17.dp, bottom = 24.dp)) {
         item {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Gastos fijos", style = MaterialTheme.typography.headlineSmall)
@@ -53,7 +53,7 @@ fun RecurringScreen(
                     "Pagos que se repiten cada mes. Se anotan solos cuando abres la app a partir del día indicado.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                 )
-                Button({ editing = 0 }) { Text("Agregar gasto fijo") }
+                Button({ editing = 0 }, Modifier.padding(vertical = 8.dp)) { Text("Agregar gasto fijo") }
                 if (state.recurring.isEmpty()) EmptyNote("Aún no tienes ninguno", "Por ejemplo: renta, internet o gimnasio.")
             }
         }

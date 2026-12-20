@@ -4,12 +4,13 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -19,8 +20,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -42,11 +45,11 @@ fun GastosRoot(vm: AppViewModel) {
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
 
     val tabs = listOf(
-        Tab("inicio", "Inicio", Icons.Default.Home),
+        Tab("inicio", "Inicio", ImageVector.vectorResource(R.drawable.ic_home)),
         Tab("resumen", "Resumen", ImageVector.vectorResource(R.drawable.ic_chart)),
         Tab("ahorro", "Ahorro", ImageVector.vectorResource(R.drawable.ic_savings)),
         Tab("presupuestos", "Límites", ImageVector.vectorResource(R.drawable.ic_budget)),
-        Tab("fijos", "Fijos", Icons.Default.Refresh),
+        Tab("fijos", "Fijos", ImageVector.vectorResource(R.drawable.ic_recurring)),
     )
 
     Scaffold(
@@ -57,12 +60,15 @@ fun GastosRoot(vm: AppViewModel) {
                     onClick = { nav.navigate("movimiento/0") { launchSingleTop = true } },
                     icon = { Icon(Icons.Default.Add, "Anotar") },
                     text = { Text("Anotar") },
+                    containerColor = appColors.block, contentColor = Color.White,
+                    shape = MaterialTheme.shapes.large,
+                    elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
                 )
             }
         },
         bottomBar = {
             if (tabs.any { it.route == route }) {
-                NavigationBar {
+                NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
                     tabs.forEach { tab ->
                         NavigationBarItem(
                             selected = route == tab.route,
@@ -75,6 +81,12 @@ fun GastosRoot(vm: AppViewModel) {
                             },
                             icon = { Icon(tab.icon, null) },
                             label = { Text(tab.label, maxLines = 1) },
+                            colors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = appColors.yours, selectedTextColor = appColors.yours,
+                                indicatorColor = Color.Transparent,
+                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                            ),
                         )
                     }
                 }
