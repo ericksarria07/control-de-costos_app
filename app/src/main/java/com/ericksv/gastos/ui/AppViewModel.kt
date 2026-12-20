@@ -1,0 +1,179 @@
+package com.ericksv.gastos.ui
+
+import android.content.ContentResolver
+import android.net.Uri
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider.AndroidViewModelFactory.Companion.APPLICATION_KEY
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.initializer
+import androidx.lifecycle.viewmodel.viewModelFactory
+import com.ericksv.gastos.GastosApp
+import com.ericksv.gastos.data.Backup
+import com.ericksv.gastos.data.BackupFormat
+import com.ericksv.gastos.data.Category
+import com.ericksv.gastos.data.InvalidBackupException
+import com.ericksv.gastos.data.Movement
+import com.ericksv.gastos.data.Recurring
+import com.ericksv.gastos.data.Repository
+import com.ericksv.gastos.domain.BudgetLevel
+import com.ericksv.gastos.domain.Money
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+import java.time.LocalDate
+import java.time.YearMonth
+
+data class UiState(
+    val month: YearMonth = YearMonth.now(),
+    val movements: List<Movement> = emptyList(),
+    val categories: List<Category> = emptyList(),
+    val recurring: List<Recurring> = emptyList(),
+    val currency: String = Money.defaultCurrency(),
+    val loaded: Boolean = false,
+) {
+    val income = movements.filter { it.isIncome }.sumOf { it.amountCents }
+    val spent = movements.filter { !it.isIncome }.sumOf { it.amountCents }
+    val balance = income - spent
+    val names: Map<Long, String> = categories.associate { it.id to it.name }
+    val spentByCategory: Map<Long, Long> = movements.filter { !it.isIncome }
+        .groupBy { it.categoryId }.mapValues { (_, items) -> items.sumOf { it.amountCents } }
+
+    fun money(cents: Long) = Money.format(cents, currency)
+}
+
+class AppViewModel(private val repo: Repository) : ViewModel() {
+    private val month = MutableStateFlow(YearMonth.now())
+    private var openedMonth = YearMonth.now()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    private val monthMovements = month.flatMapLatest { m -> repo.movements(m).map { m to it } }
+
+    val state = combine(monthMovements, repo.categories, repo.recurring, repo.currency) { (m, items), cats, rec, cur ->
+        UiState(m, items, cats, rec, cur, loaded = true)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
+
+    private val _messages = Channel<String>(Channel.BUFFERED)
+    val messages = _messages.receiveAsFlow()
+
+    /** Copia ya validada, a la espera de que la persona confirme. */
+    val pendingRestore = MutableStateFlow<Backup?>(null)
+
+    /** Se llama cada vez que la app vuelve a primer plano. */
+    fun onAppOpened() {
+        val now = YearMonth.now()
+        if (now != openedMonth) {
+            if (month.value == openedMonth) month.value = now
+            openedMonth = now
+        }
+        launchSafely {
+            val created = repo.generateRecurring()
+            if (created == 1) say("Se anotó 1 gasto fijo")
+            if (created > 1) say("Se anotaron $created gastos fijos")
+        }
+    }
+
+    fun moveMonth(delta: Long) { month.value = month.value.plusMonths(delta) }
+
+    suspend fun movement(id: Long) = repo.movement(id)
+
+    fun saveMovement(item: Movement, onSaved: () -> Unit, onFailed: () -> Unit) = launchSafely(onFailed) {
+        val alert = repo.saveMovement(item)
+        month.value = YearMonth.from(LocalDate.parse(item.date))
+        onSaved()
+        if (alert == null) {
+            say("Guardado")
+        } else {
+            val money = { cents: Long -> Money.format(cents, repo.currency.value) }
+            val amounts = "${money(alert.spentCents)} de ${money(alert.limitCents)}"
+            say(
+                if (alert.level == BudgetLevel.OVER) "Llegaste al límite de ${alert.category}: $amounts"
+                else "Te acercas al límite de ${alert.category}: $amounts",
+            )
+        }
+    }
+
+    fun deleteMovement(item: Movement, onDeleted: () -> Unit) = launchSafely {
+        repo.deleteMovement(item)
+        onDeleted()
+        say("Movimiento borrado")
+    }
+
+    fun setBudget(item: Category, cents: Long?) = launchSafely { repo.saveCategory(item.copy(budgetCents = cents)) }
+
+    fun saveCategory(item: Category) = launchSafely {
+        // Crear una con el nombre de otra archivada la recupera, junto con su historial.
+        val archived = state.value.categories.firstOrNull {
+            it.archived && it.isIncome == item.isIncome && it.name.equals(item.name, ignoreCase = true)
+        }
+        repo.saveCategory(if (item.id == 0L && archived != null) archived.copy(archived = false) else item)
+    }
+
+    fun removeCategory(item: Category) = launchSafely {
+        val archived = repo.removeCategory(item)
+        say(if (archived) "${item.name} ya no aparecerá, pero su historial se conserva" else "Categoría borrada")
+    }
+
+    fun saveRecurring(item: Recurring) = launchSafely { repo.saveRecurring(item) }
+    fun deleteRecurring(item: Recurring) = launchSafely { repo.deleteRecurring(item) }
+    fun setRecurringActive(item: Recurring, active: Boolean) =
+        launchSafely { repo.setRecurringActive(item, active) }
+
+    fun setCurrency(code: String) = repo.setCurrency(code)
+
+    fun export(resolver: ContentResolver, uri: Uri) = launchSafely {
+        val text = repo.exportBackup()
+        withContext(Dispatchers.IO) {
+            val stream = resolver.openOutputStream(uri, "wt") ?: throw IOException("Sin acceso al archivo")
+            stream.use { it.write(text.toByteArray()) }
+        }
+        say("Copia guardada")
+    }
+
+    fun readBackup(resolver: ContentResolver, uri: Uri) = launchSafely {
+        pendingRestore.value = withContext(Dispatchers.IO) {
+            val stream = resolver.openInputStream(uri) ?: throw IOException("Sin acceso al archivo")
+            BackupFormat.decode(stream.use { it.readBytes().decodeToString() })
+        }
+    }
+
+    fun cancelRestore() { pendingRestore.value = null }
+
+    fun restore(backup: Backup) = launchSafely {
+        repo.restore(backup)
+        say("Copia restaurada")
+    }
+
+    private fun say(text: String) { _messages.trySend(text) }
+
+    private fun launchSafely(onFailed: () -> Unit = {}, block: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                block()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: InvalidBackupException) {
+                say(e.message.orEmpty())
+            } catch (_: Exception) {
+                onFailed()
+                say("No se pudo completar. Tus datos anteriores siguen guardados.")
+            }
+        }
+    }
+
+    companion object {
+        val Factory = viewModelFactory {
+            initializer { AppViewModel((this[APPLICATION_KEY] as GastosApp).repository) }
+        }
+    }
+}

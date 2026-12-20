@@ -1,0 +1,101 @@
+package com.ericksv.gastos.data
+
+import android.content.Context
+import androidx.room.Dao
+import androidx.room.Database
+import androidx.room.Delete
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.Update
+import androidx.sqlite.db.SupportSQLiteDatabase
+import kotlinx.coroutines.flow.Flow
+
+@Dao
+interface GastosDao {
+    @Query("SELECT * FROM categories ORDER BY archived, name COLLATE LOCALIZED")
+    fun categories(): Flow<List<Category>>
+
+    @Query("SELECT * FROM movements WHERE date >= :from AND date <= :to ORDER BY date DESC, id DESC")
+    fun movements(from: String, to: String): Flow<List<Movement>>
+
+    @Query("SELECT * FROM recurring ORDER BY active DESC, day, id")
+    fun recurring(): Flow<List<Recurring>>
+
+    @Query("SELECT * FROM movements WHERE id = :id")
+    suspend fun movement(id: Long): Movement?
+
+    @Query("SELECT * FROM categories WHERE id = :id")
+    suspend fun category(id: Long): Category?
+
+    @Query(
+        "SELECT COALESCE(SUM(amountCents), 0) FROM movements " +
+            "WHERE categoryId = :categoryId AND isIncome = 0 AND date >= :from AND date <= :to",
+    )
+    suspend fun spent(categoryId: Long, from: String, to: String): Long
+
+    @Query(
+        "SELECT (SELECT COUNT(*) FROM movements WHERE categoryId = :id) + " +
+            "(SELECT COUNT(*) FROM recurring WHERE categoryId = :id)",
+    )
+    suspend fun categoryUses(id: Long): Int
+
+    @Query("SELECT * FROM categories ORDER BY id") suspend fun allCategories(): List<Category>
+    @Query("SELECT * FROM movements ORDER BY id") suspend fun allMovements(): List<Movement>
+    @Query("SELECT * FROM recurring ORDER BY id") suspend fun allRecurring(): List<Recurring>
+
+    @Insert suspend fun insert(item: Category): Long
+    @Insert suspend fun insert(item: Movement): Long
+    @Insert suspend fun insert(item: Recurring): Long
+
+    /** Se ignora si ese pago ya existe en ese mes. */
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertGenerated(item: Movement): Long
+
+    @Insert suspend fun insertCategories(items: List<Category>)
+    @Insert suspend fun insertMovements(items: List<Movement>)
+    @Insert suspend fun insertRecurring(items: List<Recurring>)
+
+    @Update suspend fun update(item: Category)
+    @Update suspend fun update(item: Movement)
+    @Update suspend fun update(item: Recurring)
+
+    @Delete suspend fun delete(item: Category)
+    @Delete suspend fun delete(item: Movement)
+    @Delete suspend fun delete(item: Recurring)
+
+    @Query("DELETE FROM movements") suspend fun clearMovements()
+    @Query("DELETE FROM recurring") suspend fun clearRecurring()
+    @Query("DELETE FROM categories") suspend fun clearCategories()
+}
+
+@Database(entities = [Category::class, Movement::class, Recurring::class], version = 1)
+abstract class GastosDatabase : RoomDatabase() {
+    abstract fun dao(): GastosDao
+
+    companion object {
+        private val initial = listOf(
+            "Comida" to 0, "Transporte" to 0, "Casa" to 0, "Servicios" to 0, "Salud" to 0,
+            "Ocio" to 0, "Ropa" to 0, "Suscripciones" to 0, "Otros gastos" to 0,
+            "Sueldo" to 1, "Otros ingresos" to 1,
+        )
+
+        private val seed = object : Callback() {
+            override fun onCreate(db: SupportSQLiteDatabase) {
+                initial.forEach { (name, income) ->
+                    db.execSQL(
+                        "INSERT INTO categories (name, isIncome, archived) VALUES (?, ?, 0)",
+                        arrayOf<Any>(name, income),
+                    )
+                }
+            }
+        }
+
+        fun open(context: Context): GastosDatabase =
+            Room.databaseBuilder(context, GastosDatabase::class.java, "gastos.db").addCallback(seed).build()
+
+        fun inMemory(context: Context): GastosDatabase =
+            Room.inMemoryDatabaseBuilder(context, GastosDatabase::class.java).addCallback(seed).build()
+    }
+}
