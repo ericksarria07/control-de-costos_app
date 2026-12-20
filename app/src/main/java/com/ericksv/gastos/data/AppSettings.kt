@@ -1,0 +1,45 @@
+package com.ericksv.gastos.data
+
+import android.content.Context
+import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.time.LocalTime
+
+/** Preferencias de la persona. Todas empiezan apagadas. No viajan en las copias: son de este teléfono. */
+data class Preferences(
+    val reminder: Boolean = false,
+    val reminderTime: LocalTime = LocalTime.of(20, 0),
+    val lock: Boolean = false,
+)
+
+class AppSettings(context: Context) {
+    private val prefs = context.getSharedPreferences("ajustes", Context.MODE_PRIVATE)
+    private val _state = MutableStateFlow(
+        Preferences(
+            reminder = prefs.getBoolean(REMINDER, false),
+            reminderTime = LocalTime.of(prefs.getInt(HOUR, 20), prefs.getInt(MINUTE, 0)),
+            lock = prefs.getBoolean(LOCK, false),
+        ),
+    )
+    val state = _state.asStateFlow()
+
+    @Synchronized
+    fun update(change: (Preferences) -> Preferences) {
+        val next = change(_state.value)
+        prefs.edit(commit = true) {
+            putBoolean(REMINDER, next.reminder)
+            putInt(HOUR, next.reminderTime.hour)
+            putInt(MINUTE, next.reminderTime.minute)
+            putBoolean(LOCK, next.lock)
+        }
+        _state.value = next
+    }
+
+    private companion object {
+        const val REMINDER = "recordatorio"
+        const val HOUR = "hora"
+        const val MINUTE = "minuto"
+        const val LOCK = "bloqueo"
+    }
+}

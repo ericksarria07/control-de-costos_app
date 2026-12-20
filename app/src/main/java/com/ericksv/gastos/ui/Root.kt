@@ -53,13 +53,14 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.ericksv.gastos.R
 import com.kyant.backdrop.backdrops.layerBackdrop
+import kotlinx.coroutines.flow.MutableStateFlow
 import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 private const val MOVEMENT = "movimiento/{id}"
 private const val EXCHANGE = "cambio/{id}"
 
 @Composable
-fun GastosRoot(vm: AppViewModel) {
+fun GastosRoot(vm: AppViewModel, openAdd: MutableStateFlow<Boolean>) {
     val state by vm.state.collectAsStateWithLifecycle()
     val copy by vm.copy.collectAsStateWithLifecycle()
     val nav = rememberNavController()
@@ -72,6 +73,16 @@ fun GastosRoot(vm: AppViewModel) {
             haptics.performHapticFeedback(if (it == Feel.WARNING) HapticFeedbackType.Reject else HapticFeedbackType.Confirm)
         }
     }
+
+    val wantsAdd by openAdd.collectAsStateWithLifecycle()
+    LaunchedEffect(wantsAdd) {
+        if (wantsAdd) {
+            nav.navigate("movimiento/0") { launchSingleTop = true }
+            openAdd.value = false
+        }
+    }
+    val lock = LocalLockControl.current
+    val locked = lock?.locked?.collectAsStateWithLifecycle()?.value == true
 
     val tabs = listOf(
         Tab("inicio", "Inicio", ImageVector.vectorResource(R.drawable.ic_home)),
@@ -179,6 +190,7 @@ fun GastosRoot(vm: AppViewModel) {
                 Modifier.align(Alignment.BottomCenter).windowInsetsPadding(sides).imePadding()
                     .padding(bottom = if (current >= 0) barSpace - BarMargin else bottomInset),
             )
+            if (locked) LockScreen { lock.unlock() }
         }
     }
 }

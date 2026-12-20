@@ -70,6 +70,8 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimit
                     Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                SectionTitle("Recordatorio y seguridad")
+                ReminderSection(vm)
                 SectionTitle("Presupuestos")
                 SettingRow("Límites mensuales", onLimits)
                 SectionTitle("Copia de seguridad")

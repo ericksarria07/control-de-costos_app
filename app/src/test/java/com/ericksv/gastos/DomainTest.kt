@@ -1,5 +1,9 @@
 package com.ericksv.gastos
 
+import java.time.LocalDateTime
+import java.time.LocalTime
+import com.ericksv.gastos.domain.AppLock
+import com.ericksv.gastos.domain.Reminder
 import com.ericksv.gastos.domain.Spending
 import com.ericksv.gastos.domain.CategoryMonth
 import com.ericksv.gastos.domain.CopyReminder
@@ -220,5 +224,22 @@ class DomainTest {
         assertEquals(20, Spending.comparedUntil(YearMonth.of(2026, 12), LocalDate.of(2026, 12, 20)))
         assertEquals(28, Spending.comparedUntil(YearMonth.of(2027, 3), LocalDate.of(2027, 3, 31)))
         assertEquals(30, Spending.comparedUntil(YearMonth.of(2026, 12), LocalDate.of(2027, 1, 5)))
+    }
+
+    @Test fun `el recordatorio toca hoy si la hora no paso y si no manana`() {
+        val eight = LocalTime.of(20, 0)
+        assertEquals(LocalDateTime.of(2026, 12, 20, 20, 0), Reminder.nextRun(LocalDateTime.of(2026, 12, 20, 9, 30), eight))
+        assertEquals(LocalDateTime.of(2026, 12, 21, 20, 0), Reminder.nextRun(LocalDateTime.of(2026, 12, 20, 20, 0), eight))
+        assertEquals(LocalDateTime.of(2027, 1, 1, 20, 0), Reminder.nextRun(LocalDateTime.of(2026, 12, 31, 23, 59), eight))
+        assertEquals("8:00 p. m.", Reminder.label(eight))
+        assertEquals("12:05 a. m.", Reminder.label(LocalTime.of(0, 5)))
+        assertEquals("12:00 p. m.", Reminder.label(LocalTime.NOON))
+    }
+
+    @Test fun `la huella se pide al abrir y tras dos minutos fuera`() {
+        assertFalse(AppLock.shouldLock(enabled = false, firstOpen = true, awayMs = 0))
+        assertTrue(AppLock.shouldLock(enabled = true, firstOpen = true, awayMs = 0))
+        assertFalse(AppLock.shouldLock(enabled = true, firstOpen = false, awayMs = 119_000))
+        assertTrue(AppLock.shouldLock(enabled = true, firstOpen = false, awayMs = 120_000))
     }
 }
