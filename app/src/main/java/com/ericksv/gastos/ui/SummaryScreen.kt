@@ -25,7 +25,7 @@ fun SummaryScreen(state: UiState, onMove: (Long) -> Unit) {
     if (!state.loaded) return
     val rows = state.spentByCategory.entries.sortedByDescending { it.value }
     val max = rows.firstOrNull()?.value ?: 1
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBarSpace.current)) {
         item { MonthSwitcher(state.month, onMove, Modifier.padding(start = 20.dp, end = 8.dp)) }
         item {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 12.dp)) {

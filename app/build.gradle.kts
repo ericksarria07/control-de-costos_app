@@ -22,8 +22,8 @@ android {
         applicationId = "com.ericksv.gastos"
         minSdk = 26
         targetSdk = 37
-        versionCode = 5
-        versionName = "1.4"
+        versionCode = 6
+        versionName = "1.5"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -75,6 +75,7 @@ dependencies {
     implementation(libs.core.ktx)
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
+    implementation(libs.backdrop)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.test.ext)

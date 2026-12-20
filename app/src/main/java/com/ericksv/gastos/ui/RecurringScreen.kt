@@ -45,7 +45,7 @@ fun RecurringScreen(
     if (!state.loaded) return
     // -1: cerrado, 0: nuevo, otro: id que se edita
     var editing by rememberSaveable { mutableStateOf(-1L) }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 17.dp, bottom = 24.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 17.dp, bottom = LocalBarSpace.current)) {
         item {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Gastos fijos", style = MaterialTheme.typography.headlineSmall)

@@ -1,6 +1,7 @@
 package com.ericksv.gastos
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import com.ericksv.gastos.ui.Palette
 import org.junit.Assert.assertTrue
@@ -23,6 +24,17 @@ class PaletteTest {
             assertTrue(contrast(scheme.onSecondaryContainer, scheme.secondaryContainer) >= 4.5f)
             assertTrue(contrast(Color.White, colors.block) >= 4.5f)
             assertTrue(contrast(colors.spent, colors.yours) >= 3f)
+        }
+    }
+
+    @Test fun `la barra de vidrio se lee con cualquier contenido detras`() {
+        for ((scheme, colors) in listOf(Palette.light to Palette.lightColors, Palette.dark to Palette.darkColors)) {
+            val behind = listOf(Color.Black, Color.White, scheme.error, colors.yours, colors.soft, colors.spent, colors.block)
+            for (content in behind) {
+                val glass = colors.glass.compositeOver(content)
+                assertTrue("iconos sobre $content", contrast(scheme.onSurface, glass) >= 4.5f)
+                assertTrue("activa sobre $content", contrast(colors.onCapsule, colors.capsule.compositeOver(glass)) >= 4.5f)
+            }
         }
     }
 }

@@ -1,29 +1,38 @@
 package com.ericksv.gastos.ui
 
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButtonDefaults
-import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.vectorResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavType
@@ -33,8 +42,10 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.ericksv.gastos.R
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
-private data class Tab(val route: String, val label: String, val icon: ImageVector)
+private const val MOVEMENT = "movimiento/{id}"
 
 @Composable
 fun GastosRoot(vm: AppViewModel) {
@@ -48,72 +59,93 @@ fun GastosRoot(vm: AppViewModel) {
         Tab("inicio", "Inicio", ImageVector.vectorResource(R.drawable.ic_home)),
         Tab("resumen", "Resumen", ImageVector.vectorResource(R.drawable.ic_chart)),
         Tab("ahorro", "Ahorro", ImageVector.vectorResource(R.drawable.ic_savings)),
-        Tab("presupuestos", "Límites", ImageVector.vectorResource(R.drawable.ic_budget)),
         Tab("fijos", "Fijos", ImageVector.vectorResource(R.drawable.ic_recurring)),
     )
 
-    Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
-        floatingActionButton = {
-            if (route == "inicio") {
-                ExtendedFloatingActionButton(
-                    onClick = { nav.navigate("movimiento/0") { launchSingleTop = true } },
-                    icon = { Icon(Icons.Default.Add, "Anotar") },
-                    text = { Text("Anotar") },
-                    containerColor = appColors.block, contentColor = Color.White,
-                    shape = MaterialTheme.shapes.large,
-                    elevation = FloatingActionButtonDefaults.elevation(0.dp, 0.dp, 0.dp, 0.dp),
-                )
-            }
-        },
-        bottomBar = {
-            if (tabs.any { it.route == route }) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp) {
-                    tabs.forEach { tab ->
-                        NavigationBarItem(
-                            selected = route == tab.route,
-                            onClick = {
-                                nav.navigate(tab.route) {
-                                    popUpTo(nav.graph.findStartDestination().id) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
-                                }
-                            },
-                            icon = { Icon(tab.icon, null) },
-                            label = { Text(tab.label, maxLines = 1) },
-                            colors = NavigationBarItemDefaults.colors(
-                                selectedIconColor = appColors.yours, selectedTextColor = appColors.yours,
-                                indicatorColor = Color.Transparent,
-                                unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                            ),
-                        )
+    // Al salir de las pestañas, la barra conserva la última mientras desaparece.
+    var lastTab by rememberSaveable { mutableIntStateOf(0) }
+    val current = tabs.indexOfFirst { it.route == (route ?: "inicio") }
+    LaunchedEffect(current) { if (current >= 0) lastTab = current }
+    val selected = if (current >= 0) current else lastTab
+
+    fun go(target: String) = nav.navigate(target) { launchSingleTop = true }
+    /** Vuelve solo si esa pantalla sigue abierta, para que un doble toque no cierre dos. */
+    fun close(screen: String) { if (nav.currentDestination?.route == screen) nav.popBackStack() }
+
+    val background = MaterialTheme.colorScheme.background
+    val backdrop = rememberLayerBackdrop {
+        drawRect(background)
+        drawContent()
+    }
+    val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val barSpace = bottomInset + BarHeight + BarMargin * 2
+    val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
+
+    Surface(color = background) {
+        Box(Modifier.fillMaxSize()) {
+            // Solo el contenido entra en la capa que lee el vidrio; la barra va aparte, encima.
+            Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+                CompositionLocalProvider(LocalBarSpace provides barSpace) {
+                    NavHost(
+                        nav, "inicio",
+                        Modifier.fillMaxSize().windowInsetsPadding(
+                            WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Top),
+                        ),
+                    ) {
+                        composable("inicio") {
+                            HomeScreen(
+                                state, vm::moveMonth, onOpen = { go("movimiento/$it") },
+                                onSettings = { go("ajustes") }, onLimits = { go("limites") },
+                            )
+                        }
+                        composable("resumen") { SummaryScreen(state, vm::moveMonth) }
+                        composable("ahorro") { SavingsScreen(state, vm) }
+                        composable("fijos") {
+                            RecurringScreen(state, vm::saveRecurring, vm::deleteRecurring, vm::setRecurringActive)
+                        }
+                        composable("limites") {
+                            FullScreen { BudgetsScreen(state, vm::moveMonth, vm::setBudget, onBack = { close("limites") }) }
+                        }
+                        composable("ajustes") {
+                            FullScreen {
+                                SettingsScreen(state, vm, onBack = { close("ajustes") }, onLimits = { go("limites") })
+                            }
+                        }
+                        composable(MOVEMENT, listOf(navArgument("id") { type = NavType.LongType })) { entry ->
+                            FullScreen {
+                                MovementScreen(
+                                    entry.arguments?.getLong("id") ?: 0, state, vm, onClose = { close(MOVEMENT) },
+                                )
+                            }
+                        }
                     }
                 }
             }
-        },
-    ) { padding ->
-        NavHost(nav, "inicio", Modifier.padding(padding).consumeWindowInsets(padding)) {
-            composable("inicio") {
-                HomeScreen(
-                    state, vm::moveMonth,
-                    onOpen = { nav.navigate("movimiento/$it") { launchSingleTop = true } },
-                    onSettings = { nav.navigate("ajustes") { launchSingleTop = true } },
+            AnimatedVisibility(
+                current >= 0, Modifier.align(Alignment.BottomCenter),
+                enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it },
+            ) {
+                GlassBar(
+                    tabs, selected, backdrop, onAdd = { go("movimiento/0") },
+                    modifier = Modifier.windowInsetsPadding(sides).padding(bottom = bottomInset + BarMargin),
+                    onSelect = { tab ->
+                        nav.navigate(tab.route) {
+                            popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                            launchSingleTop = true
+                            restoreState = true
+                        }
+                    },
                 )
             }
-            composable("resumen") { SummaryScreen(state, vm::moveMonth) }
-            composable("ahorro") { SavingsScreen(state, vm) }
-            composable("presupuestos") { BudgetsScreen(state, vm::moveMonth, vm::setBudget) }
-            composable("fijos") {
-                RecurringScreen(state, vm::saveRecurring, vm::deleteRecurring, vm::setRecurringActive)
-            }
-            composable("ajustes") { SettingsScreen(state, vm, onBack = { nav.popBackStack("inicio", false) }) }
-            composable("movimiento/{id}", listOf(navArgument("id") { type = NavType.LongType })) { entry ->
-                MovementScreen(
-                    entry.arguments?.getLong("id") ?: 0, state, vm,
-                    onClose = { nav.popBackStack("inicio", false) },
-                )
-            }
+            SnackbarHost(
+                snackbar,
+                Modifier.align(Alignment.BottomCenter).windowInsetsPadding(sides).imePadding()
+                    .padding(bottom = if (current >= 0) barSpace - BarMargin else bottomInset),
+            )
         }
     }
 }
+
+/** Pantallas sin barra de pestañas: solo respetan los botones del teléfono. */
+@Composable
+private fun FullScreen(content: @Composable () -> Unit) = Box(Modifier.fillMaxSize().navigationBarsPadding()) { content() }
