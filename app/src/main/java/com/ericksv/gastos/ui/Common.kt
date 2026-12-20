@@ -3,7 +3,6 @@ package com.ericksv.gastos.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,9 +42,14 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -157,6 +161,20 @@ fun AmountField(
     )
 }
 
+/**
+ * Agrega el símbolo, y un 0 de muestra si está vacío, al mismo texto que se escribe.
+ * Al ser un solo texto, comparten línea y no pueden desalinearse.
+ */
+private class AmountTransformation(private val symbol: String, private val hint: Color) : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val shown = if (text.isEmpty()) AnnotatedString(symbol + "0", SpanStyle(hint)) else AnnotatedString(symbol) + text
+        return TransformedText(shown, object : OffsetMapping {
+            override fun originalToTransformed(offset: Int) = offset + symbol.length
+            override fun transformedToOriginal(offset: Int) = (offset - symbol.length).coerceIn(0, text.length)
+        })
+    }
+}
+
 /** Monto protagonista, sin caja. La letra se reduce según el ancho real para que siempre quepa. */
 @Composable
 fun HeroAmountField(
@@ -169,7 +187,7 @@ fun HeroAmountField(
         fontSize = 56.sp, lineHeight = 60.sp, color = MaterialTheme.colorScheme.onSurface,
     )
     val measurer = rememberTextMeasurer()
-    val wanted = remember(text, symbol, full, measurer) { measurer.measure(symbol + text, full, maxLines = 1).size.width }
+    val wanted = remember(text, symbol, full, measurer) { measurer.measure(symbol + text.ifEmpty { "0" }, full, maxLines = 1).size.width }
     val hint = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier.fillMaxWidth()) {
         BoxWithConstraints {
@@ -180,15 +198,7 @@ fun HeroAmountField(
                 text, { onChange(it.take(16)) }, Modifier.fillMaxWidth().semantics { contentDescription = "Monto" },
                 singleLine = true, textStyle = style, cursorBrush = SolidColor(appColors.yours),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                decorationBox = { field ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(symbol, style = style, color = if (text.isEmpty()) hint else style.color)
-                        Box {
-                            if (text.isEmpty()) Text("0", style = style, color = hint)
-                            field()
-                        }
-                    }
-                },
+                visualTransformation = remember(symbol, hint) { AmountTransformation(symbol, hint) },
             )
         }
         val preview = cents?.takeIf { it > 0 }?.let { Money.format(it, usd) }
