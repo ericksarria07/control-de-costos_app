@@ -67,16 +67,14 @@ fun BudgetsScreen(state: UiState, onMove: (Long) -> Unit, onSet: (Category, Long
     categories.firstOrNull { it.id == editing }?.let { item ->
         var text by rememberSaveable(item.id) { mutableStateOf(item.budgetCents?.let { Money.toInput(it) }.orEmpty()) }
         val cents = Money.parse(text) ?: 0
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { editing = 0 },
             title = { Text("Límite de ${item.name}") },
             text = { AmountField(text, { text = it }, "Límite mensual en córdobas") },
-            confirmButton = {
-                TextButton({ onSet(item, cents); editing = 0 }, enabled = cents > 0) { Text("Guardar") }
-            },
+            confirmButton = { DialogButton("Guardar", { onSet(item, cents); editing = 0 }, enabled = cents > 0) },
             dismissButton = {
-                if (item.budgetCents != null) TextButton({ onSet(item, null); editing = 0 }) { Text("Quitar límite") }
-                TextButton({ editing = 0 }) { Text("Cancelar") }
+                if (item.budgetCents != null) DialogTextButton("Quitar límite", { onSet(item, null); editing = 0 }, danger = true)
+                DialogTextButton("Cancelar", { editing = 0 })
             },
         )
     }

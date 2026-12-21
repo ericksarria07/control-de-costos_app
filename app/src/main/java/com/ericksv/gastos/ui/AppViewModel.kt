@@ -304,7 +304,8 @@ class AppViewModel(
 
     fun saveMovement(item: Movement, onSaved: () -> Unit, onFailed: () -> Unit) = launchSafely(onFailed) {
         val alert = repo.saveMovement(item)
-        month.value = YearMonth.from(LocalDate.parse(item.date))
+        // Al anotar algo nuevo se muestra su mes; al editar, la persona sigue en el mes en que estaba.
+        if (item.id == 0L) month.value = YearMonth.from(LocalDate.parse(item.date))
         onSaved()
         _feel.trySend(if (alert?.level == BudgetLevel.OVER) Feel.WARNING else Feel.DONE)
         if (alert == null) {
@@ -328,7 +329,8 @@ class AppViewModel(
     fun saveExchange(item: CurrencyExchange, onSaved: () -> Unit, onFailed: () -> Unit) = launchSafely(onFailed) {
         repo.saveExchange(item)
         _feel.trySend(Feel.DONE)
-        month.value = YearMonth.from(LocalDate.parse(item.date))
+        // Al anotar algo nuevo se muestra su mes; al editar, la persona sigue en el mes en que estaba.
+        if (item.id == 0L) month.value = YearMonth.from(LocalDate.parse(item.date))
         onSaved()
         say("Cambio guardado")
     }

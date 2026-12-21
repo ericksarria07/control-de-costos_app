@@ -271,7 +271,7 @@ private fun SavingDialog(
         }
         return
     }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.safeDrawingPadding(),
         properties = DialogProperties(decorFitsSystemWindows = false),
@@ -295,17 +295,16 @@ private fun SavingDialog(
                     )
                 }
                 if (usd) {
-                    OutlinedTextField(
-                        rateText, { rateText = it.take(9); rateHint = "Tasa escrita por ti" }, Modifier.fillMaxWidth(),
-                        singleLine = true, label = { Text("Córdobas por dólar") }, supportingText = { Text(rateHint) },
+                    AppField(
+                        rateText, { rateText = it.take(9); rateHint = "Tasa escrita por ti" },
+                        label = "Córdobas por dólar", supportingText = rateHint,
                         isError = rateText.isNotEmpty() && rate == null,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     )
                     if (cents != null) Text("Equivale a ${Money.format(cents)}", style = MaterialTheme.typography.titleMedium)
                 }
-                OutlinedTextField(
-                    note, { note = it.take(60) }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Nota (opcional)") },
+                AppField(
+                    note, { note = it.take(60) }, label = "Nota (opcional)",
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
                 if (item != null) {
@@ -314,8 +313,8 @@ private fun SavingDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = cents != null && !tooMuch,
+            DialogButton(
+                "Guardar", enabled = cents != null && !tooMuch,
                 onClick = {
                     vm.saveSaving(
                         Saving(
@@ -326,8 +325,8 @@ private fun SavingDialog(
                     )
                     onDismiss()
                 },
-            ) { Text("Guardar") }
+            )
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancelar") } },
+        dismissButton = { DialogTextButton("Cancelar", onDismiss) },
     )
 }

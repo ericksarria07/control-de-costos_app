@@ -17,6 +17,10 @@ import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
@@ -170,9 +174,9 @@ fun MovementScreen(
                     rateDate == date -> "Oficial del Banco Central"
                     else -> "Última guardada, del ${LocalDate.parse(rateDate).fullLabel()}"
                 }
-                OutlinedTextField(
-                    rateText, { rateText = it.take(9); rateEdited = true }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Córdobas por dólar") }, supportingText = { Text(hint) },
+                AppField(
+                    rateText, { rateText = it.take(9); rateEdited = true },
+                    label = "Córdobas por dólar", supportingText = hint,
                     isError = rate == null && (rateEdited || tried),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                 )
@@ -192,8 +196,8 @@ fun MovementScreen(
                 categoryId, missing = tried && categoryId == 0L,
             ) { pickedCategory = it }
             DateField(date) { date = it }
-            OutlinedTextField(
-                note, { note = it.take(200) }, Modifier.fillMaxWidth(), label = { Text("Nota (opcional)") },
+            AppField(
+                note, { note = it.take(200) }, singleLine = false, label = "Nota (opcional)",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
         }
@@ -238,7 +242,11 @@ fun CategoryChips(categories: List<Category>, selected: Long, missing: Boolean, 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             categories.forEach {
                 FilterChip(
-                    selected == it.id, { onSelect(it.id) }, label = { Text(it.name) },
+                    selected == it.id, { onSelect(it.id) }, label = { Text(it.name) }, shape = CircleShape,
+                    border = FilterChipDefaults.filterChipBorder(
+                        enabled = true, selected = selected == it.id,
+                        borderColor = MaterialTheme.colorScheme.outlineVariant, selectedBorderColor = Color.Transparent,
+                    ),
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = appColors.capsule, selectedLabelColor = appColors.onCapsule,
                     ),
@@ -260,17 +268,27 @@ fun DateField(date: String, onChange: (String) -> Unit) {
         val picker = rememberDatePickerState(
             LocalDate.parse(date).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
         )
+        val colors = DatePickerDefaults.colors(
+            containerColor = MaterialTheme.colorScheme.background,
+            titleContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            headlineContentColor = MaterialTheme.colorScheme.onSurface,
+            selectedDayContainerColor = appColors.block, selectedDayContentColor = Color.White,
+            todayDateBorderColor = appColors.yours, todayContentColor = appColors.yours,
+            selectedYearContainerColor = appColors.block, selectedYearContentColor = Color.White,
+            currentYearContentColor = appColors.yours,
+        )
         DatePickerDialog(
             onDismissRequest = { pickDate = false },
             confirmButton = {
-                TextButton({
+                DialogButton("Aceptar", {
                     picker.selectedDateMillis?.let {
                         onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString())
                     }
                     pickDate = false
-                }) { Text("Aceptar") }
+                })
             },
-            dismissButton = { TextButton({ pickDate = false }) { Text("Cancelar") } },
-        ) { DatePicker(picker) }
+            dismissButton = { DialogTextButton("Cancelar", { pickDate = false }) },
+            shape = RoundedCornerShape(28.dp), tonalElevation = 0.dp, colors = colors,
+        ) { DatePicker(picker, colors = colors) }
     }
 }

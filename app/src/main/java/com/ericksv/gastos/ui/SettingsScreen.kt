@@ -63,6 +63,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimit
             navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") } },
         )
         LazyColumn(Modifier.weight(1f)) {
+            // Un elemento por sección: así se dibuja primero lo que se ve y el resto al bajar.
             item {
                 SectionTitle("Tasa del dólar")
                 Text(
@@ -71,13 +72,21 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimit
                     Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+            item {
                 SectionTitle("Recordatorio y seguridad")
                 ReminderSection(vm)
+            }
+            item {
                 SectionTitle("Presupuestos")
                 SettingRow("Límites mensuales", onLimits)
+            }
+            item {
                 SectionTitle("Copia de seguridad")
+                Column(Modifier.padding(horizontal = 20.dp)) { AccountSection(vm) }
+            }
+            item {
                 Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    AccountSection(vm)
                     Text(
                         copy.last?.let { "Copia de Android: ${it.dayLabel().replaceFirstChar(Char::lowercase)}" }
                             ?: "Copia de Android: todavía ninguna",
@@ -89,6 +98,10 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimit
                             "copia de Google activada.",
                     )
                     SecondaryButton({ openBackupSettings(context) }) { Text("Revisar en el teléfono") }
+                }
+            }
+            item {
+                Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text("Copia en un archivo", Modifier.padding(top = 20.dp), style = MaterialTheme.typography.titleMedium)
                     Explanation("La guardas tú donde quieras. El archivo no lleva contraseña.")
                     SecondaryButton({ export.launch("gastos-copia-${LocalDate.now()}.json") }) { Text("Guardar una copia") }
@@ -157,14 +170,14 @@ private fun CategoryDialog(
     var name by rememberSaveable { mutableStateOf(item?.name.orEmpty()) }
     val siblings = state.categories.filter { it.isIncome == income && !it.archived && it.id != item?.id }
     val repeated = siblings.any { it.name.equals(name.trim(), ignoreCase = true) }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (item == null) "Nueva categoría" else "Editar categoría") },
         text = {
             Column {
-                OutlinedTextField(
-                    name, { name = it.take(40) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nombre") },
-                    isError = repeated, supportingText = if (repeated) ({ Text("Ya existe una con ese nombre") }) else null,
+                AppField(
+                    name, { name = it.take(40) }, label = "Nombre",
+                    isError = repeated, supportingText = if (repeated) "Ya existe una con ese nombre" else null,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
                 // Siempre debe quedar al menos una de cada tipo.
@@ -176,11 +189,11 @@ private fun CategoryDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                { onSave((item ?: Category(name = "", isIncome = income)).copy(name = name.trim())); onDismiss() },
+            DialogButton(
+                "Guardar", { onSave((item ?: Category(name = "", isIncome = income)).copy(name = name.trim())); onDismiss() },
                 enabled = name.isNotBlank() && !repeated,
-            ) { Text("Guardar") }
+            )
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancelar") } },
+        dismissButton = { DialogTextButton("Cancelar", onDismiss) },
     )
 }

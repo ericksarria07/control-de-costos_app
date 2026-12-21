@@ -118,8 +118,8 @@ fun ExchangeScreen(id: Long, vm: AppViewModel, onClose: () -> Unit, typeToggle: 
             // Con el monto sugerido, cualquier diferencia sería solo redondeo.
             ExchangeSummary(usd, cordobas, rate, official.takeIf { receivedCents != suggested }, toCordobas)
             DateField(date) { date = it }
-            OutlinedTextField(
-                note, { note = it.take(200) }, Modifier.fillMaxWidth(), label = { Text("Nota (opcional)") },
+            AppField(
+                note, { note = it.take(200) }, singleLine = false, label = "Nota (opcional)",
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
         }

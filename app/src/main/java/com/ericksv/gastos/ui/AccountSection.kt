@@ -93,7 +93,7 @@ fun AccountSection(vm: AppViewModel) {
     }
 
     copies?.let { list ->
-        AlertDialog(
+        AppDialog(
             onDismissRequest = vm::closeAccountList,
             title = { Text("¿Qué copia quieres recuperar?") },
             text = {
@@ -107,7 +107,7 @@ fun AccountSection(vm: AppViewModel) {
                     }
                 }
             },
-            confirmButton = { TextButton(vm::closeAccountList) { Text("Cancelar") } },
+            confirmButton = { DialogTextButton("Cancelar", vm::closeAccountList) },
         )
     }
 }

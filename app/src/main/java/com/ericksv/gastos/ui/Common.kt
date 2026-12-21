@@ -24,6 +24,16 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Button
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -153,13 +163,11 @@ fun AmountField(
 ) {
     val cents = Money.parse(text)
     val invalid = text.isNotBlank() && (cents == null || cents == 0L)
-    OutlinedTextField(
-        text, onChange, modifier.fillMaxWidth(), singleLine = true, label = { Text(label) },
+    AppField(
+        text, onChange, modifier, label = label,
         isError = invalid && text != "0" || showError && (cents ?: 0) <= 0,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        supportingText = {
-            Text(if (cents != null && cents > 0) Money.format(cents, usd) else "Escribe un monto mayor que cero")
-        },
+        supportingText = if (cents != null && cents > 0) Money.format(cents, usd) else "Escribe un monto mayor que cero",
         textStyle = MaterialTheme.typography.headlineSmall,
     )
 }
@@ -240,13 +248,11 @@ fun Detail(text: String) =
 
 @Composable
 fun ConfirmDialog(title: String, text: String, action: String, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) }, text = { Text(text) },
-        confirmButton = {
-            TextButton({ onDismiss(); onConfirm() }) { Text(action, color = MaterialTheme.colorScheme.error) }
-        },
-        dismissButton = { TextButton(onDismiss) { Text("Cancelar") } },
+        confirmButton = { DialogButton(action, { onDismiss(); onConfirm() }, danger = true) },
+        dismissButton = { DialogTextButton("Cancelar", onDismiss) },
     )
 }
 
@@ -256,4 +262,81 @@ fun EmptyNote(title: String, text: String) {
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/**
+ * Campo de texto con el estilo de la app: relleno suave, esquinas redondeadas, el nombre arriba y la ayuda o
+ * el error debajo. [modifier] va a todo el bloque; [fieldModifier], solo a la caja (por ejemplo, para el foco).
+ */
+@Composable
+fun AppField(
+    value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier,
+    singleLine: Boolean = true, label: String? = null, placeholder: String? = null, supportingText: String? = null,
+    isError: Boolean = false, keyboardOptions: KeyboardOptions = KeyboardOptions.Default,
+    trailingIcon: (@Composable () -> Unit)? = null, textStyle: TextStyle = MaterialTheme.typography.bodyLarge,
+    fieldModifier: Modifier = Modifier,
+) {
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    val error = MaterialTheme.colorScheme.error
+    val focus = remember { FocusRequester() }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        // Tocar el nombre también activa el campo, como pasaba cuando iba dentro de la caja.
+        if (label != null) {
+            Text(
+                label, Modifier.clickable(remember { MutableInteractionSource() }, indication = null) { focus.requestFocus() }
+                    .clearAndSetSemantics {},
+                style = MaterialTheme.typography.labelLarge, color = if (isError) error else muted,
+            )
+        }
+        OutlinedTextField(
+            value, onValueChange,
+            fieldModifier.fillMaxWidth().focusRequester(focus).semantics { if (label != null) contentDescription = label },
+            singleLine = singleLine, isError = isError, keyboardOptions = keyboardOptions, trailingIcon = trailingIcon,
+            textStyle = textStyle, shape = RoundedCornerShape(16.dp),
+            placeholder = placeholder?.let { { Text(it, style = textStyle) } },
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = appColors.panel, unfocusedContainerColor = appColors.panel,
+                errorContainerColor = appColors.panel, disabledContainerColor = appColors.panel,
+                focusedBorderColor = appColors.yours, unfocusedBorderColor = Color.Transparent, errorBorderColor = error,
+                cursorColor = appColors.yours, focusedPlaceholderColor = muted, unfocusedPlaceholderColor = muted,
+            ),
+        )
+        if (supportingText != null) {
+            Text(supportingText, style = MaterialTheme.typography.bodySmall, color = if (isError) error else muted)
+        }
+    }
+}
+
+/** Ventana con el estilo de la app: fondo de la pantalla, esquinas amplias y un borde fino en modo oscuro. */
+@Composable
+fun AppDialog(
+    onDismissRequest: () -> Unit, confirmButton: @Composable () -> Unit, modifier: Modifier = Modifier,
+    dismissButton: (@Composable () -> Unit)? = null, title: (@Composable () -> Unit)? = null,
+    text: (@Composable () -> Unit)? = null, properties: DialogProperties = DialogProperties(),
+) {
+    val shape = RoundedCornerShape(28.dp)
+    val edge = if (isSystemInDarkTheme()) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape) else Modifier
+    AlertDialog(
+        onDismissRequest, confirmButton, modifier.then(edge), dismissButton, icon = null, title = title, text = text,
+        shape = shape, containerColor = MaterialTheme.colorScheme.background, tonalElevation = 0.dp,
+        titleContentColor = MaterialTheme.colorScheme.onSurface, textContentColor = MaterialTheme.colorScheme.onSurface,
+        properties = properties,
+    )
+}
+
+/** Acción principal de una ventana: píldora negra (blanca en oscuro), o roja si borra algo. */
+@Composable
+fun DialogButton(text: String, onClick: () -> Unit, enabled: Boolean = true, danger: Boolean = false) = Button(
+    onClick, enabled = enabled,
+    colors = if (danger) {
+        ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error, contentColor = MaterialTheme.colorScheme.onError)
+    } else {
+        ButtonDefaults.buttonColors()
+    },
+) { Text(text) }
+
+/** Acción secundaria de una ventana, como Cancelar. */
+@Composable
+fun DialogTextButton(text: String, onClick: () -> Unit, danger: Boolean = false) = TextButton(onClick) {
+    Text(text, color = if (danger) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
 }

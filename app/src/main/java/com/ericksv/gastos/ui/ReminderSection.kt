@@ -20,6 +20,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TimePicker
+import androidx.compose.material3.TimePickerDefaults
 import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -95,17 +96,30 @@ fun ReminderSection(vm: AppViewModel) {
 
     if (picking) {
         val time = rememberTimePickerState(preferences.reminderTime.hour, preferences.reminderTime.minute, is24Hour = false)
-        AlertDialog(
+        AppDialog(
             onDismissRequest = { picking = false },
             title = { Text("Hora del recordatorio") },
-            text = { TimePicker(time) },
+            text = {
+                TimePicker(
+                    time,
+                    colors = TimePickerDefaults.colors(
+                        clockDialColor = appColors.panel, selectorColor = appColors.block,
+                        clockDialSelectedContentColor = androidx.compose.ui.graphics.Color.White,
+                        periodSelectorSelectedContainerColor = appColors.capsule,
+                        periodSelectorSelectedContentColor = appColors.onCapsule,
+                        timeSelectorSelectedContainerColor = appColors.capsule,
+                        timeSelectorSelectedContentColor = appColors.onCapsule,
+                        timeSelectorUnselectedContainerColor = appColors.panel,
+                    ),
+                )
+            },
             confirmButton = {
-                TextButton({
+                DialogButton("Guardar", {
                     vm.setPreferences { it.copy(reminderTime = LocalTime.of(time.hour, time.minute)) }
                     picking = false
-                }) { Text("Guardar") }
+                })
             },
-            dismissButton = { TextButton({ picking = false }) { Text("Cancelar") } },
+            dismissButton = { DialogTextButton("Cancelar", { picking = false }) },
         )
     }
 }
