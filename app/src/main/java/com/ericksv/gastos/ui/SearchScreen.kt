@@ -1,5 +1,6 @@
 package com.ericksv.gastos.ui
 
+import com.ericksv.gastos.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
@@ -80,8 +81,8 @@ fun SearchScreen(
             if (found.isEmpty()) {
                 item {
                     Column(Modifier.padding(horizontal = 20.dp)) {
-                        if (!asking) EmptyNote("Busca en todos los meses", "Por ejemplo: comida, taxi o 450.")
-                        else if (all != null) EmptyNote("Sin resultados", "Prueba con otra palabra o cambia el filtro.")
+                        if (!asking) EmptyNote("Busca en todos los meses", "Por ejemplo: comida, taxi o 450.", R.drawable.ilustracion_vacio_lupa)
+                        else if (all != null) EmptyNote("Sin resultados", "Prueba con otra palabra o cambia el filtro.", R.drawable.ilustracion_vacio_lupa)
                     }
                 }
             } else {

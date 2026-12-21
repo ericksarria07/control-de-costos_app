@@ -47,4 +47,18 @@ class MigrationTest {
             }
         }
     }
+
+    @Test fun actualizarDeLaCincoALaSeisConservaLasCategorias() {
+        helper.createDatabase("iconos", 5).use { db ->
+            db.execSQL("INSERT INTO categories (id, name, isIncome, budgetCents, archived) VALUES (7, 'Comida', 0, 5000, 0)")
+        }
+        helper.runMigrationsAndValidate("iconos", 6, true).use { db ->
+            db.query("SELECT name, budgetCents, icon FROM categories WHERE id = 7").use {
+                assertTrue(it.moveToFirst())
+                assertEquals("Comida", it.getString(0))
+                assertEquals(5000L, it.getLong(1))
+                assertEquals("", it.getString(2))
+            }
+        }
+    }
 }

@@ -1,5 +1,9 @@
 package com.ericksv.gastos.ui
 
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -257,8 +261,9 @@ fun ConfirmDialog(title: String, text: String, action: String, onDismiss: () -> 
 }
 
 @Composable
-fun EmptyNote(title: String, text: String) {
+fun EmptyNote(title: String, text: String, @DrawableRes illustration: Int? = null) {
     Column(Modifier.fillMaxWidth().padding(vertical = 32.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        if (illustration != null) Image(painterResource(illustration), null, Modifier.padding(bottom = 12.dp).size(96.dp))
         Text(title, style = MaterialTheme.typography.titleMedium)
         Text(text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }

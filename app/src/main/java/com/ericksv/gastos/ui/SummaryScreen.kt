@@ -1,5 +1,6 @@
 package com.ericksv.gastos.ui
 
+import com.ericksv.gastos.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -70,7 +71,7 @@ fun SummaryScreen(state: UiState, onMove: (Long) -> Unit, onPick: (YearMonth) ->
         if (rows.isEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 20.dp)) {
-                    EmptyNote("Sin gastos este mes", "Aquí verás en qué se va tu dinero.")
+                    EmptyNote("Sin gastos este mes", "Aquí verás en qué se va tu dinero.", R.drawable.ilustracion_vacio_barras)
                 }
             }
         } else {
@@ -103,6 +104,7 @@ private fun CategoryRow(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            CategoryIcon(state.icons[id] ?: "otros", size = 36.dp)
             Text(state.names[id].orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Text(state.money(cents), style = MaterialTheme.typography.titleMedium)
             Icon(Icons.Default.KeyboardArrowDown, null, Modifier.graphicsLayer { rotationZ = turn })

@@ -1,5 +1,7 @@
 package com.ericksv.gastos.ui
 
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.EnterTransition
@@ -67,6 +69,11 @@ fun GastosRoot(vm: AppViewModel, openAdd: MutableStateFlow<Boolean>) {
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     val snackbar = remember { SnackbarHostState() }
     LaunchedEffect(vm) { vm.messages.collect { snackbar.showSnackbar(it) } }
+    LaunchedEffect(vm) {
+        vm.undos.collect {
+            if (snackbar.showSnackbar(it.text, actionLabel = "Deshacer", duration = SnackbarDuration.Long) == SnackbarResult.ActionPerformed) it.undo()
+        }
+    }
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(vm) {
         vm.feel.collect {
@@ -131,7 +138,8 @@ fun GastosRoot(vm: AppViewModel, openAdd: MutableStateFlow<Boolean>) {
                             HomeScreen(
                                 state, vm::moveMonth, onOpen = { go("movimiento/$it") },
                                 onOpenExchange = { go("cambio/$it") },
-                                copyDue = copy.due, onSearch = { go("buscar") }, onSettings = { go("ajustes") }, onLimits = { go("limites") },
+                                copyDue = copy.due, onDeleteMovement = vm::deleteWithUndo, onDeleteExchange = vm::deleteWithUndo,
+                                onSearch = { go("buscar") }, onSettings = { go("ajustes") }, onLimits = { go("limites") },
                             )
                         }
                         composable("resumen") { SummaryScreen(state, vm::moveMonth, vm::showMonth, onOpen = { go("movimiento/$it") }) }

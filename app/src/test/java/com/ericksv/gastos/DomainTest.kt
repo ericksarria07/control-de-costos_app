@@ -1,5 +1,6 @@
 package com.ericksv.gastos
 
+import com.ericksv.gastos.domain.CategoryIcons
 import com.ericksv.gastos.domain.Welcome
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -250,5 +251,28 @@ class DomainTest {
         assertFalse(Welcome.shouldShow(signedIn = true, mustChoose = false, skipped = false))
         assertTrue(Welcome.shouldShow(signedIn = true, mustChoose = true, skipped = false))
         assertFalse(Welcome.shouldShow(signedIn = true, mustChoose = true, skipped = true))
+    }
+
+    @Test fun `adivina el icono por el nombre de la categoria`() {
+        assertEquals("comida", CategoryIcons.guess("Comida", false))
+        assertEquals("cafe", CategoryIcons.guess("Café de la mañana", false))
+        assertEquals("transporte", CategoryIcons.guess("TAXI y bus", false))
+        assertEquals("servicios", CategoryIcons.guess("Luz y agua", false))
+        assertEquals("telefono", CategoryIcons.guess("Recarga celular", false))
+        assertEquals("sueldo", CategoryIcons.guess("Sueldo", true))
+        assertEquals("ingresos", CategoryIcons.guess("Otros ingresos", true))
+        assertEquals("otros", CategoryIcons.guess("Varios", false))
+        assertEquals("ingresos", CategoryIcons.guess("Varios", true))
+        // El elegido gana, salvo que no exista.
+        assertEquals("regalo", CategoryIcons.of("Comida", "regalo", false))
+        assertEquals("comida", CategoryIcons.of("Comida", "inventado", false))
+    }
+
+    @Test fun `la copia conserva el icono y lee las viejas sin el`() {
+        val withIcon = good.copy(categories = good.categories.map { it.copy(icon = "regalo") })
+        assertEquals(withIcon, BackupFormat.decode(BackupFormat.encode(withIcon)))
+        val old = BackupFormat.encode(good).replace(Regex(""",\s*"icon"\s*:\s*"""""), "")
+        assertTrue("icon" !in old)
+        assertEquals(good, BackupFormat.decode(old))
     }
 }

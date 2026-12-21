@@ -34,6 +34,7 @@ import com.ericksv.gastos.data.SavingsTotal
 import com.ericksv.gastos.domain.BudgetLevel
 import com.ericksv.gastos.domain.CopyReminder
 import com.ericksv.gastos.domain.Exchange
+import com.ericksv.gastos.domain.CategoryIcons
 import com.ericksv.gastos.domain.CategoryMonth
 import com.ericksv.gastos.domain.Money
 import com.ericksv.gastos.domain.MonthValue
@@ -96,6 +97,8 @@ data class UiState(
     val spendHistory: List<MonthValue> = Spending.months(spending, month, HISTORY_MONTHS)
     val previousSpent = previous.sumOf { it.cents }
     val previousByCategory = Spending.byCategory(previous)
+    /** Icono de cada categoría, elegido o adivinado por su nombre. */
+    val icons: Map<Long, String> = categories.associate { it.id to CategoryIcons.of(it.name, it.icon, it.isIncome) }
     val names: Map<Long, String> = categories.associate { it.id to it.name }
     val spentByCategory: Map<Long, Long> = movements.filter { !it.isIncome }
         .groupBy { it.categoryId }.mapValues { (_, items) -> items.sumOf { it.amountCents } }
@@ -317,6 +320,24 @@ class AppViewModel(
                 else "Te acercas al límite de ${alert.category}: $amounts",
             )
         }
+    }
+
+    /** Aviso con botón Deshacer. */
+    class Undo(val text: String, val undo: () -> Unit)
+    private val _undos = Channel<Undo>(Channel.BUFFERED)
+    val undos = _undos.receiveAsFlow()
+
+    /** Borra desde la lista, con la opción de deshacer: vuelve tal cual, con el mismo identificador. */
+    fun deleteWithUndo(item: Movement) = launchSafely {
+        repo.deleteMovement(item)
+        _feel.trySend(Feel.DONE)
+        _undos.trySend(Undo(if (item.isIncome) "Ingreso borrado" else "Gasto borrado") { launchSafely { repo.restoreMovement(item) } })
+    }
+
+    fun deleteWithUndo(item: CurrencyExchange) = launchSafely {
+        repo.deleteExchange(item)
+        _feel.trySend(Feel.DONE)
+        _undos.trySend(Undo("Cambio borrado") { launchSafely { repo.restoreExchange(item) } })
     }
 
     fun deleteMovement(item: Movement, onDeleted: () -> Unit) = launchSafely {

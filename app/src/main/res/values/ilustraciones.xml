@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Colores de las ilustraciones de pantallas vacías. -->
+<resources>
+    <color name="ilustracion_suave">#D6E2FF</color>
+    <color name="ilustracion_tinta">#000000</color>
+    <color name="ilustracion_azul">#1447E6</color>
+</resources>

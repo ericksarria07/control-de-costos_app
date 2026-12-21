@@ -1,5 +1,15 @@
 package com.ericksv.gastos.ui
 
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.SwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.SwipeToDismissBox
+import com.ericksv.gastos.R
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -24,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -42,7 +53,8 @@ import kotlin.math.abs
 @Composable
 fun HomeScreen(
     state: UiState, onMove: (Long) -> Unit, onOpen: (Long) -> Unit, onOpenExchange: (Long) -> Unit,
-    copyDue: Boolean, onSearch: () -> Unit, onSettings: () -> Unit, onLimits: () -> Unit,
+    copyDue: Boolean, onDeleteMovement: (Movement) -> Unit, onDeleteExchange: (CurrencyExchange) -> Unit,
+    onSearch: () -> Unit, onSettings: () -> Unit, onLimits: () -> Unit,
 ) {
     if (!state.loaded) return
     val budgets = state.categories.filter { !it.archived && it.budgetCents != null }
@@ -79,14 +91,21 @@ fun HomeScreen(
         if (days.isEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 20.dp)) {
-                    EmptyNote("Nada anotado este mes", "Toca + para registrar un gasto, un ingreso o un cambio.")
+                    EmptyNote(
+                        "Nada anotado este mes", "Toca + para registrar un gasto, un ingreso o un cambio.",
+                        R.drawable.ilustracion_vacio_recibo,
+                    )
                 }
             }
         }
         days.forEach { date ->
             item(key = date) { SectionTitle(LocalDate.parse(date).dayLabel()) }
-            items(movements[date].orEmpty(), key = { it.id }) { MovementRow(it, state) { onOpen(it.id) } }
-            items(exchanges[date].orEmpty(), key = { "c${it.id}" }) { ExchangeRow(it) { onOpenExchange(it.id) } }
+            items(movements[date].orEmpty(), key = { it.id }) {
+                SwipeToDelete({ onDeleteMovement(it) }) { MovementRow(it, state) { onOpen(it.id) } }
+            }
+            items(exchanges[date].orEmpty(), key = { "c${it.id}" }) {
+                SwipeToDelete({ onDeleteExchange(it) }) { ExchangeRow(it) { onOpenExchange(it.id) } }
+            }
         }
     }
 }
@@ -153,12 +172,33 @@ fun SectionTitle(text: String) = Text(
     style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
 )
 
+/** Deslizar hacia la izquierda borra la fila. Los lectores de pantalla tienen la acción "Borrar". */
+@Composable
+private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit) {
+    // Hay que deslizar casi la mitad de la fila: un roce no borra nada. El estado no se guarda: si se deshace el
+    // borrado, la fila vuelve con la misma clave y no debe recordar que estaba deslizada, o se borraría otra vez.
+    val state = remember { SwipeToDismissBoxState(SwipeToDismissBoxValue.Settled, positionalThreshold = { it * 0.45f }) }
+    SwipeToDismissBox(
+        state,
+        backgroundContent = {
+            Box(
+                Modifier.fillMaxSize().background(MaterialTheme.colorScheme.error).padding(end = 24.dp),
+                Alignment.CenterEnd,
+            ) { Icon(Icons.Default.Delete, null, tint = MaterialTheme.colorScheme.onError) }
+        },
+        modifier = Modifier.semantics { customActions = listOf(CustomAccessibilityAction("Borrar") { onDelete(); true }) },
+        enableDismissFromStartToEnd = false,
+        onDismiss = { if (it == SwipeToDismissBoxValue.EndToStart) onDelete() },
+    ) { Box(Modifier.background(MaterialTheme.colorScheme.background)) { content() } }
+}
+
 @Composable
 fun MovementRow(item: Movement, state: UiState, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
+        CategoryIcon(state.icons[item.categoryId] ?: "otros")
         Column(Modifier.weight(1f)) {
             Text(state.names[item.categoryId].orEmpty(), style = MaterialTheme.typography.bodyLarge)
             if (item.note.isNotBlank()) {
@@ -191,8 +231,9 @@ fun ExchangeRow(item: CurrencyExchange, onClick: () -> Unit) {
     val cordobas = Money.format(item.cordobaCents)
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
+        CategoryIcon("cambio")
         Column(Modifier.weight(1f)) {
             Text("Cambio", style = MaterialTheme.typography.bodyLarge)
             Detail(item.note.ifBlank { Exchange.effectiveRate(item.usdCents, item.cordobaCents)?.let { "A ${Exchange.format(it)}" }.orEmpty() })
