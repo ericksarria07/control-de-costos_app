@@ -1,6 +1,7 @@
 package com.ericksv.gastos.data
 
 import androidx.room.withTransaction
+import com.ericksv.gastos.domain.CategoryMonth
 import com.ericksv.gastos.domain.BudgetLevel
 import com.ericksv.gastos.domain.Budgets
 import com.ericksv.gastos.domain.Exchange
@@ -59,6 +60,10 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
 
     fun savings(month: YearMonth): Flow<List<Saving>> =
         dao.savings(month.atDay(1).toString(), month.atEndOfMonth().toString())
+
+    /** Gasto por categoría entre el primer día de [first] y el día [untilDay] de [last]. */
+    fun spending(first: YearMonth, last: YearMonth, untilDay: Int = 31): Flow<List<CategoryMonth>> =
+        dao.spending(first.atDay(1).toString(), last.atDay(minOf(untilDay, last.lengthOfMonth())).toString())
 
     /** Ingresos menos gastos de cada mes, terminando en [last]. Los meses sin movimientos van en cero. */
     fun monthNets(last: YearMonth, count: Int): Flow<List<MonthNet>> {

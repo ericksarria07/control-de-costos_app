@@ -8,6 +8,7 @@ import androidx.room.Delete
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import com.ericksv.gastos.domain.CategoryMonth
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
@@ -58,6 +59,12 @@ interface GastosDao {
             "FROM movements WHERE date >= :from AND date <= :to GROUP BY substr(date, 1, 7)",
     )
     fun monthNets(from: String, to: String): Flow<List<MonthNet>>
+
+    @Query(
+        "SELECT substr(date, 1, 7) AS month, categoryId, SUM(amountCents) AS cents FROM movements " +
+            "WHERE isIncome = 0 AND date >= :from AND date <= :to GROUP BY substr(date, 1, 7), categoryId",
+    )
+    fun spending(from: String, to: String): Flow<List<CategoryMonth>>
 
     @Query(SAVINGS_TOTAL) fun savingsTotalFlow(): Flow<SavingsTotal>
     @Query(SAVINGS_TOTAL) suspend fun savingsTotal(): SavingsTotal

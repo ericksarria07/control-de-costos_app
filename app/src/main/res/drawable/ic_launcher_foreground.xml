@@ -1,11 +1,11 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp"
     android:viewportWidth="108" android:viewportHeight="108">
-    <!-- Recibo con líneas -->
+    <!-- Recibo blanco sobre azul eléctrico. La última línea, en azul, es lo que te queda. -->
     <path android:fillColor="#FFFFFF"
-        android:pathData="M36,30h36v48l-6,-5l-6,5l-6,-5l-6,5l-6,-5l-6,5z" />
+        android:pathData="M38,30h32v46l-5.3,-4l-5.3,4l-5.4,-4l-5.3,4l-5.4,-4l-5.3,4z" />
     <path android:fillColor="#000000"
-        android:pathData="M43,39h22v4h-22zM43,48h14v4h-14z" />
+        android:pathData="M46,40h16a2,2 0,0 1,0 4h-16a2,2 0,0 1,0 -4zM46,49h9a2,2 0,0 1,0 4h-9a2,2 0,0 1,0 -4z" />
     <path android:fillColor="#1447E6"
-        android:pathData="M43,58h22v5h-22z" />
+        android:pathData="M46.5,59h15a2.5,2.5 0,0 1,0 5h-15a2.5,2.5 0,0 1,0 -5z" />
 </vector>

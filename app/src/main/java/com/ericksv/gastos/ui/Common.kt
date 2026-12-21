@@ -65,6 +65,9 @@ private val fullFormat = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", sp
 
 private fun String.capitalized() = replaceFirstChar { it.titlecase(spanish) }
 fun YearMonth.label() = format(monthFormat).capitalized()
+
+/** "noviembre", para usar dentro de una frase. */
+fun YearMonth.monthName(): String = format(DateTimeFormatter.ofPattern("LLLL", spanish))
 fun YearMonth.shortLabel(): String = format(shortMonthFormat).trimEnd('.')
 fun LocalDate.fullLabel(): String = format(fullFormat)
 fun LocalDate.dayLabel() = when (this) {

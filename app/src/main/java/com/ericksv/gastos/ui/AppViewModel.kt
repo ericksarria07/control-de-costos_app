@@ -32,7 +32,10 @@ import com.ericksv.gastos.data.SavingsTotal
 import com.ericksv.gastos.domain.BudgetLevel
 import com.ericksv.gastos.domain.CopyReminder
 import com.ericksv.gastos.domain.Exchange
+import com.ericksv.gastos.domain.CategoryMonth
 import com.ericksv.gastos.domain.Money
+import com.ericksv.gastos.domain.MonthValue
+import com.ericksv.gastos.domain.Spending
 import com.ericksv.gastos.domain.RemoteCopy
 import com.ericksv.gastos.domain.Search
 import kotlinx.coroutines.CancellationException
@@ -62,6 +65,11 @@ data class UiState(
     val history: List<MonthNet> = emptyList(),
     val savingsTotal: SavingsTotal = SavingsTotal(),
     val exchanges: List<CurrencyExchange> = emptyList(),
+    /** Gasto por categoría de los últimos meses, terminando en [month]. */
+    val spending: List<CategoryMonth> = emptyList(),
+    /** Gasto por categoría del mes anterior, hasta el día [comparedUntil]. */
+    val previous: List<CategoryMonth> = emptyList(),
+    val comparedUntil: Int = 31,
     val loaded: Boolean = false,
 ) {
     val income = movements.filter { it.isIncome }.sumOf { it.amountCents }
@@ -82,6 +90,9 @@ data class UiState(
         exchanges.sumOf { if (it.toCordobas) -it.usdCents else it.usdCents }
     val cordobaBalance = movements.filter { it.usdCents == null }.sumOf { it.amountCents * if (it.isIncome) 1 else -1 } +
         exchanges.sumOf { if (it.toCordobas) it.cordobaCents else -it.cordobaCents }
+    val spendHistory: List<MonthValue> = Spending.months(spending, month, HISTORY_MONTHS)
+    val previousSpent = previous.sumOf { it.cents }
+    val previousByCategory = Spending.byCategory(previous)
     val names: Map<Long, String> = categories.associate { it.id to it.name }
     val spentByCategory: Map<Long, Long> = movements.filter { !it.isIncome }
         .groupBy { it.categoryId }.mapValues { (_, items) -> items.sumOf { it.amountCents } }
@@ -96,6 +107,10 @@ data class SearchItem(
 )
 
 /** [due]: lleva demasiado tiempo sin hacerse. */
+enum class Feel { DONE, WARNING }
+
+private const val HISTORY_MONTHS = 6
+
 data class CopyInfo(val last: LocalDate? = null, val due: Boolean = false)
 
 class AppViewModel(
@@ -106,11 +121,16 @@ class AppViewModel(
     private val today = MutableStateFlow(LocalDate.now())
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val monthState = month.flatMapLatest { m ->
-        combine(
+    private val monthState = combine(month, today) { m, d -> m to d }.flatMapLatest { (m, d) ->
+        val until = Spending.comparedUntil(m, d)
+        val basics = combine(
             repo.movements(m), repo.savings(m), repo.monthNets(m, HISTORY_MONTHS), repo.savingsTotal, repo.exchanges(m),
         ) { movements, savings, history, total, exchanges ->
             UiState(m, movements, savings = savings, history = history, savingsTotal = total, exchanges = exchanges)
+        }
+        val previous = m.minusMonths(1)
+        combine(basics, repo.spending(m.minusMonths(HISTORY_MONTHS - 1L), m), repo.spending(previous, previous, until)) { data, spending, before ->
+            data.copy(spending = spending, previous = before, comparedUntil = until)
         }
     }
 
@@ -241,6 +261,11 @@ class AppViewModel(
     }
 
     fun moveMonth(delta: Long) { month.value = month.value.plusMonths(delta) }
+    fun showMonth(target: YearMonth) { month.value = target }
+
+    /** Para que la pantalla vibre al guardar, borrar o pasar un límite. */
+    private val _feel = Channel<Feel>(Channel.BUFFERED)
+    val feel = _feel.receiveAsFlow()
 
     suspend fun movement(id: Long) = repo.movement(id)
     suspend fun exchange(id: Long) = repo.exchange(id)
@@ -251,6 +276,7 @@ class AppViewModel(
         val alert = repo.saveMovement(item)
         month.value = YearMonth.from(LocalDate.parse(item.date))
         onSaved()
+        _feel.trySend(if (alert?.level == BudgetLevel.OVER) Feel.WARNING else Feel.DONE)
         if (alert == null) {
             say("Guardado")
         } else {
@@ -264,12 +290,14 @@ class AppViewModel(
 
     fun deleteMovement(item: Movement, onDeleted: () -> Unit) = launchSafely {
         repo.deleteMovement(item)
+        _feel.trySend(Feel.DONE)
         onDeleted()
         say("Movimiento borrado")
     }
 
     fun saveExchange(item: CurrencyExchange, onSaved: () -> Unit, onFailed: () -> Unit) = launchSafely(onFailed) {
         repo.saveExchange(item)
+        _feel.trySend(Feel.DONE)
         month.value = YearMonth.from(LocalDate.parse(item.date))
         onSaved()
         say("Cambio guardado")
@@ -277,17 +305,20 @@ class AppViewModel(
 
     fun deleteExchange(item: CurrencyExchange, onDeleted: () -> Unit) = launchSafely {
         repo.deleteExchange(item)
+        _feel.trySend(Feel.DONE)
         onDeleted()
         say("Cambio borrado")
     }
 
     fun saveSaving(item: Saving) = launchSafely {
         repo.saveSaving(item)
+        _feel.trySend(Feel.DONE)
         say(if (item.isWithdrawal) "Retiro guardado" else "Ahorro guardado")
     }
 
     fun deleteSaving(item: Saving) = launchSafely {
         repo.deleteSaving(item)
+        _feel.trySend(Feel.DONE)
         say(if (item.isWithdrawal) "Retiro borrado" else "Ahorro borrado")
     }
 
@@ -356,7 +387,6 @@ class AppViewModel(
     }
 
     companion object {
-        private const val HISTORY_MONTHS = 6
 
         val Factory = viewModelFactory {
             initializer {
