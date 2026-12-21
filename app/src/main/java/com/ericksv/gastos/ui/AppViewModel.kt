@@ -12,6 +12,8 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.ericksv.gastos.GastosApp
 import com.ericksv.gastos.data.AccountCopies
 import com.ericksv.gastos.data.AccountException
+import com.ericksv.gastos.data.AppSettings
+import com.ericksv.gastos.data.Preferences
 import com.ericksv.gastos.data.Backup
 import com.ericksv.gastos.data.BackupFormat
 import com.ericksv.gastos.data.Category
@@ -38,6 +40,7 @@ import com.ericksv.gastos.domain.MonthValue
 import com.ericksv.gastos.domain.Spending
 import com.ericksv.gastos.domain.RemoteCopy
 import com.ericksv.gastos.domain.Search
+import com.ericksv.gastos.domain.Welcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -115,7 +118,7 @@ data class CopyInfo(val last: LocalDate? = null, val due: Boolean = false)
 
 class AppViewModel(
     private val repo: Repository, private val copyStatus: CopyStatus,
-    private val accountCopies: AccountCopies, private val google: () -> GoogleAccess, private val stopCopies: () -> Unit,
+    private val accountCopies: AccountCopies, private val settings: AppSettings, private val google: () -> GoogleAccess, private val stopCopies: () -> Unit,
 ) : ViewModel() {
     private val month = MutableStateFlow(YearMonth.now())
     private val today = MutableStateFlow(LocalDate.now())
@@ -161,6 +164,9 @@ class AppViewModel(
     /** Copia ya validada, a la espera de que la persona confirme. */
     val pendingRestore = MutableStateFlow<Backup?>(null)
 
+    val preferences = settings.state
+    fun setPreferences(change: (Preferences) -> Preferences) = settings.update(change)
+
     /** Última copia de Android, y si ninguna de las dos automáticas se ha hecho en mucho tiempo. */
     val copy = MutableStateFlow(CopyInfo())
     val account = copyStatus.account
@@ -171,6 +177,30 @@ class AppViewModel(
     /** Copias de la cuenta para elegir cuál recuperar; null si no se está eligiendo. */
     val accountList = MutableStateFlow<List<RemoteCopy>?>(null)
     private var restoringFromAccount = false
+
+    /** Última copia de la cuenta, para mostrar su fecha en la bienvenida. */
+    val latestCopy = MutableStateFlow<RemoteCopy?>(null)
+
+    fun loadLatestCopy() = launchSafely {
+        try {
+            latestCopy.value = accountCopies.list().firstOrNull()
+        } catch (_: AccountException) {
+        } catch (_: IOException) {
+        }
+    }
+
+    /** Revisa la copia más reciente y pide confirmar antes de reemplazar. */
+    fun recoverLatest() = withAccount {
+        val newest = accountCopies.list().firstOrNull() ?: return@withAccount say("Tu cuenta no tiene copias")
+        pendingRestore.value = accountCopies.read(newest)
+        restoringFromAccount = true
+    }
+
+    fun skipSignIn() = settings.update { it.copy(skippedSignIn = true) }
+
+    val showWelcome = combine(account, settings.state) { a, s ->
+        Welcome.shouldShow(signedIn = a.email != null, mustChoose = a.mustChoose, skipped = s.skippedSignIn)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, Welcome.shouldShow(account.value.email != null, account.value.mustChoose, settings.state.value.skippedSignIn))
 
     fun signIn(open: (PendingIntent) -> Unit) = withAccount {
         when (val start = google().start()) {
@@ -391,7 +421,7 @@ class AppViewModel(
         val Factory = viewModelFactory {
             initializer {
                 val app = this[APPLICATION_KEY] as GastosApp
-                AppViewModel(app.repository, app.copyStatus, app.accountCopies, { app.google }) { CopyWorker.cancel(app) }
+                AppViewModel(app.repository, app.copyStatus, app.accountCopies, app.settings, { app.google }) { CopyWorker.cancel(app) }
             }
         }
     }

@@ -66,6 +66,9 @@ private val fullFormat = DateTimeFormatter.ofPattern("d 'de' MMMM 'de' yyyy", sp
 private fun String.capitalized() = replaceFirstChar { it.titlecase(spanish) }
 fun YearMonth.label() = format(monthFormat).capitalized()
 
+/** "1 movimiento" o "3 movimientos". */
+fun count(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
+
 /** "noviembre", para usar dentro de una frase. */
 fun YearMonth.monthName(): String = format(DateTimeFormatter.ofPattern("LLLL", spanish))
 fun YearMonth.shortLabel(): String = format(shortMonthFormat).trimEnd('.')

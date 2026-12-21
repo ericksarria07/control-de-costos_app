@@ -61,6 +61,9 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
     fun savings(month: YearMonth): Flow<List<Saving>> =
         dao.savings(month.atDay(1).toString(), month.atEndOfMonth().toString())
 
+    /** Si ese día se anotó algún movimiento o cambio de moneda. */
+    suspend fun anythingOn(date: LocalDate): Boolean = dao.anythingOn(date.toString())
+
     /** Gasto por categoría entre el primer día de [first] y el día [untilDay] de [last]. */
     fun spending(first: YearMonth, last: YearMonth, untilDay: Int = 31): Flow<List<CategoryMonth>> =
         dao.spending(first.atDay(1).toString(), last.atDay(minOf(untilDay, last.lengthOfMonth())).toString())

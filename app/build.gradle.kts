@@ -22,8 +22,8 @@ android {
         applicationId = "com.ericksv.gastos"
         minSdk = 26
         targetSdk = 37
-        versionCode = 12
-        versionName = "1.10"
+        versionCode = 13
+        versionName = "1.11"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -78,6 +78,8 @@ dependencies {
     implementation(libs.backdrop)
     implementation(libs.play.services.auth)
     implementation(libs.work.runtime)
+    implementation(libs.biometric)
+    implementation(libs.glance.appwidget)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.test.ext)

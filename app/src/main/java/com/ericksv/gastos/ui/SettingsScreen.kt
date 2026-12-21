@@ -31,6 +31,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -70,6 +71,8 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimit
                     Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                SectionTitle("Recordatorio y seguridad")
+                ReminderSection(vm)
                 SectionTitle("Presupuestos")
                 SettingRow("Límites mensuales", onLimits)
                 SectionTitle("Copia de seguridad")
@@ -103,6 +106,10 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimit
                     }
                 }
             }
+            item {
+                val version = remember { context.packageManager.getPackageInfo(context.packageName, 0).versionName }
+                Signature(Modifier.padding(top = 36.dp, bottom = 28.dp), version = version)
+            }
         }
     }
 
@@ -113,7 +120,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimit
     pending?.let {
         ConfirmDialog(
             "¿Restaurar esta copia?",
-            "Contiene ${it.movements.size} movimientos y ${it.recurring.size} gastos fijos. " +
+            "Contiene ${count(it.movements.size, "movimiento", "movimientos")} y ${count(it.recurring.size, "gasto fijo", "gastos fijos")}. " +
                 "Reemplazará todo lo que hay ahora en la app.",
             "Reemplazar todo", vm::cancelRestore,
         ) { vm.restore(it) }

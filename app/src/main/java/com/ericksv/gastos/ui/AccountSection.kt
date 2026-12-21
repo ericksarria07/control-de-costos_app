@@ -42,14 +42,20 @@ fun CopyProblem.message() = when (this) {
     CopyProblem.OTHER -> "Google no aceptó la copia. Inténtalo más tarde."
 }
 
+/** Abre la ventana de Google para elegir cuenta y dar permiso. */
+@Composable
+fun rememberGoogleSignIn(vm: AppViewModel): () -> Unit {
+    val window = rememberLauncherForActivityResult(StartIntentSenderForResult()) { vm.signInAnswered(it.data) }
+    return { vm.signIn { window.launch(IntentSenderRequest.Builder(it).build()) } }
+}
+
 /** Copias en la cuenta de Google: iniciar sesión, guardar, recuperar y cerrar sesión. */
 @Composable
 fun AccountSection(vm: AppViewModel) {
     val account by vm.account.collectAsStateWithLifecycle()
     val busy by vm.accountBusy.collectAsStateWithLifecycle()
     val copies by vm.accountList.collectAsStateWithLifecycle()
-    val window = rememberLauncherForActivityResult(StartIntentSenderForResult()) { vm.signInAnswered(it.data) }
-    val signIn = { vm.signIn { window.launch(IntentSenderRequest.Builder(it).build()) } }
+    val signIn = rememberGoogleSignIn(vm)
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         val email = account.email
