@@ -100,7 +100,7 @@ private fun RecurringDialog(
         ) { onDelete(item); onDismiss() }
         return
     }
-    AlertDialog(
+    AppDialog(
         onDismissRequest = onDismiss,
         // El formulario es largo: se reduce y se desplaza para que el teclado no tape los botones.
         modifier = Modifier.safeDrawingPadding(),
@@ -108,8 +108,8 @@ private fun RecurringDialog(
         title = { Text(if (item == null) "Nuevo gasto fijo" else "Editar gasto fijo") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedTextField(
-                    name, { name = it.take(60) }, Modifier.fillMaxWidth(), singleLine = true, label = { Text("Nombre") },
+                AppField(
+                    name, { name = it.take(60) }, label = "Nombre",
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
                 CurrencyToggle(inUsd) { inUsd = it }
@@ -120,10 +120,10 @@ private fun RecurringDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                OutlinedTextField(
-                    day, { day = it.filter(Char::isDigit).take(2) }, Modifier.fillMaxWidth(), singleLine = true,
-                    label = { Text("Día del mes") }, isError = day.isNotEmpty() && dayNumber == null,
-                    supportingText = { Text("Del 1 al 31. En meses cortos se usa el último día.") },
+                AppField(
+                    day, { day = it.filter(Char::isDigit).take(2) },
+                    label = "Día del mes", isError = day.isNotEmpty() && dayNumber == null,
+                    supportingText = "Del 1 al 31. En meses cortos se usa el último día.",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
                 CategoryChips(
@@ -147,8 +147,8 @@ private fun RecurringDialog(
             }
         },
         confirmButton = {
-            TextButton(
-                enabled = name.isNotBlank() && cents > 0 && dayNumber != null && categoryId != 0L,
+            DialogButton(
+                "Guardar", enabled = name.isNotBlank() && cents > 0 && dayNumber != null && categoryId != 0L,
                 onClick = {
                     val first = YearMonth.now().plusMonths(if (thisMonth) 0 else 1).toString()
                     val base = item ?: Recurring(name = "", amountCents = 0, categoryId = 0, day = 1, firstMonth = first)
@@ -160,8 +160,8 @@ private fun RecurringDialog(
                     )
                     onDismiss()
                 },
-            ) { Text("Guardar") }
+            )
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancelar") } },
+        dismissButton = { DialogTextButton("Cancelar", onDismiss) },
     )
 }

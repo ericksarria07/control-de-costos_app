@@ -48,4 +48,18 @@ class PaletteTest {
             }
         }
     }
+
+    @Test fun `los campos y ventanas se leen bien`() {
+        for ((scheme, colors) in listOf(Palette.light to Palette.lightColors, Palette.dark to Palette.darkColors)) {
+            // Texto, nombre del campo y ayuda sobre el relleno del campo.
+            for (text in listOf(scheme.onSurface, scheme.onSurfaceVariant, scheme.error)) {
+                assertTrue("$text sobre el campo", contrast(text, colors.panel) >= 4.5f)
+            }
+            // El borde del campo al escribir o con error se distingue del relleno.
+            assertTrue(contrast(colors.yours, colors.panel) >= 3f)
+            assertTrue(contrast(scheme.error, colors.panel) >= 3f)
+            // Botón de borrar en las ventanas.
+            assertTrue(contrast(scheme.onError, scheme.error) >= 4.5f)
+        }
+    }
 }

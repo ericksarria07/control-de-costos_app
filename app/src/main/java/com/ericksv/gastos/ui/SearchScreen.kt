@@ -67,9 +67,9 @@ fun SearchScreen(
             title = { Text("Buscar") },
             navigationIcon = { IconButton(onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Volver") } },
         )
-        OutlinedTextField(
-            query, { query = it.take(80) }, Modifier.fillMaxWidth().padding(horizontal = 20.dp).focusRequester(focus),
-            singleLine = true, label = { Text("Nota, categoría o monto") },
+        AppField(
+            query, { query = it.take(80) }, Modifier.padding(horizontal = 20.dp), fieldModifier = Modifier.focusRequester(focus),
+            placeholder = "Nota, categoría o monto",
             trailingIcon = {
                 if (query.isNotEmpty()) IconButton({ query = "" }) { Icon(Icons.Default.Clear, "Borrar búsqueda") }
             },
