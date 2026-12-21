@@ -82,6 +82,7 @@ fun GastosRoot(vm: AppViewModel, openAdd: MutableStateFlow<Boolean>) {
         }
     }
     val lock = LocalLockControl.current
+    val welcome by vm.showWelcome.collectAsStateWithLifecycle()
     val locked = lock?.locked?.collectAsStateWithLifecycle()?.value == true
 
     val tabs = listOf(
@@ -185,6 +186,7 @@ fun GastosRoot(vm: AppViewModel, openAdd: MutableStateFlow<Boolean>) {
                     },
                 )
             }
+            if (welcome) WelcomeScreen(vm)
             SnackbarHost(
                 snackbar,
                 Modifier.align(Alignment.BottomCenter).windowInsetsPadding(sides).imePadding()

@@ -11,6 +11,8 @@ data class Preferences(
     val reminder: Boolean = false,
     val reminderTime: LocalTime = LocalTime.of(20, 0),
     val lock: Boolean = false,
+    /** Eligió "Usar sin cuenta de Google" en la bienvenida. */
+    val skippedSignIn: Boolean = false,
 )
 
 class AppSettings(context: Context) {
@@ -20,6 +22,7 @@ class AppSettings(context: Context) {
             reminder = prefs.getBoolean(REMINDER, false),
             reminderTime = LocalTime.of(prefs.getInt(HOUR, 20), prefs.getInt(MINUTE, 0)),
             lock = prefs.getBoolean(LOCK, false),
+            skippedSignIn = prefs.getBoolean(SKIPPED, false),
         ),
     )
     val state = _state.asStateFlow()
@@ -32,6 +35,7 @@ class AppSettings(context: Context) {
             putInt(HOUR, next.reminderTime.hour)
             putInt(MINUTE, next.reminderTime.minute)
             putBoolean(LOCK, next.lock)
+            putBoolean(SKIPPED, next.skippedSignIn)
         }
         _state.value = next
     }
@@ -41,5 +45,6 @@ class AppSettings(context: Context) {
         const val HOUR = "hora"
         const val MINUTE = "minuto"
         const val LOCK = "bloqueo"
+        const val SKIPPED = "sin_cuenta"
     }
 }

@@ -20,6 +20,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.flow.StateFlow
 
@@ -47,10 +48,11 @@ fun LockScreen(onUnlock: () -> Unit) {
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Icon(Icons.Default.Lock, null, Modifier.size(40.dp), tint = appColors.yours)
-        Text("Mis gastos está bloqueada", style = MaterialTheme.typography.headlineSmall)
+        Text("Mis gastos está bloqueada", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Text(
             "Usa tu huella, tu rostro o el bloqueo de pantalla para ver tus números.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
         )
         Button(onUnlock) { Text("Desbloquear", Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
     }

@@ -15,6 +15,11 @@ object Reminder {
         "${(time.hour + 11) % 12 + 1}:${"%02d".format(time.minute)} ${if (time.hour < 12) "a. m." else "p. m."}"
 }
 
+object Welcome {
+    /** La bienvenida sale sin sesión, hasta que se elija usar la app sin cuenta, y tras iniciar sesión si falta decidir qué hacer con las copias. */
+    fun shouldShow(signedIn: Boolean, mustChoose: Boolean, skipped: Boolean): Boolean = !skipped && (!signedIn || mustChoose)
+}
+
 object AppLock {
     /** Tiempo fuera de la app a partir del cual se vuelve a pedir la huella. */
     const val AWAY_MS = 2 * 60 * 1000L

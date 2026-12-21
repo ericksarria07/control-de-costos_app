@@ -40,6 +40,7 @@ import com.ericksv.gastos.domain.MonthValue
 import com.ericksv.gastos.domain.Spending
 import com.ericksv.gastos.domain.RemoteCopy
 import com.ericksv.gastos.domain.Search
+import com.ericksv.gastos.domain.Welcome
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -176,6 +177,30 @@ class AppViewModel(
     /** Copias de la cuenta para elegir cuál recuperar; null si no se está eligiendo. */
     val accountList = MutableStateFlow<List<RemoteCopy>?>(null)
     private var restoringFromAccount = false
+
+    /** Última copia de la cuenta, para mostrar su fecha en la bienvenida. */
+    val latestCopy = MutableStateFlow<RemoteCopy?>(null)
+
+    fun loadLatestCopy() = launchSafely {
+        try {
+            latestCopy.value = accountCopies.list().firstOrNull()
+        } catch (_: AccountException) {
+        } catch (_: IOException) {
+        }
+    }
+
+    /** Revisa la copia más reciente y pide confirmar antes de reemplazar. */
+    fun recoverLatest() = withAccount {
+        val newest = accountCopies.list().firstOrNull() ?: return@withAccount say("Tu cuenta no tiene copias")
+        pendingRestore.value = accountCopies.read(newest)
+        restoringFromAccount = true
+    }
+
+    fun skipSignIn() = settings.update { it.copy(skippedSignIn = true) }
+
+    val showWelcome = combine(account, settings.state) { a, s ->
+        Welcome.shouldShow(signedIn = a.email != null, mustChoose = a.mustChoose, skipped = s.skippedSignIn)
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, Welcome.shouldShow(account.value.email != null, account.value.mustChoose, settings.state.value.skippedSignIn))
 
     fun signIn(open: (PendingIntent) -> Unit) = withAccount {
         when (val start = google().start()) {

@@ -1,5 +1,6 @@
 package com.ericksv.gastos
 
+import com.ericksv.gastos.domain.Welcome
 import java.time.LocalDateTime
 import java.time.LocalTime
 import com.ericksv.gastos.domain.AppLock
@@ -241,5 +242,13 @@ class DomainTest {
         assertTrue(AppLock.shouldLock(enabled = true, firstOpen = true, awayMs = 0))
         assertFalse(AppLock.shouldLock(enabled = true, firstOpen = false, awayMs = 119_000))
         assertTrue(AppLock.shouldLock(enabled = true, firstOpen = false, awayMs = 120_000))
+    }
+
+    @Test fun `la bienvenida sale sin sesion o si falta decidir que hacer con las copias`() {
+        assertTrue(Welcome.shouldShow(signedIn = false, mustChoose = false, skipped = false))
+        assertFalse(Welcome.shouldShow(signedIn = false, mustChoose = false, skipped = true))
+        assertFalse(Welcome.shouldShow(signedIn = true, mustChoose = false, skipped = false))
+        assertTrue(Welcome.shouldShow(signedIn = true, mustChoose = true, skipped = false))
+        assertFalse(Welcome.shouldShow(signedIn = true, mustChoose = true, skipped = true))
     }
 }
