@@ -46,31 +46,38 @@ fun RecurringScreen(
     if (!state.loaded) return
     // -1: cerrado, 0: nuevo, otro: id que se edita
     var editing by rememberSaveable { mutableStateOf(-1L) }
+    val incomeCategories = state.categories.filter { it.isIncome }.map { it.id }.toSet()
+    val (incomes, expenses) = state.recurring.partition { it.categoryId in incomeCategories }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 17.dp, bottom = LocalBarSpace.current)) {
         item {
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Gastos fijos", style = MaterialTheme.typography.headlineSmall)
+                Text("Fijos", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Pagos que se repiten cada mes. Se anotan solos cuando abres la app a partir del día indicado.",
+                    "Ingresos y gastos que se repiten cada mes. Se anotan solos cuando abres la app a partir del día indicado.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                 )
-                Button({ editing = 0 }, Modifier.padding(vertical = 8.dp)) { Text("Agregar gasto fijo") }
-                if (state.recurring.isEmpty()) EmptyNote("Aún no tienes ninguno", "Por ejemplo: renta, internet o gimnasio.", R.drawable.ilustracion_vacio_calendario)
+                Button({ editing = 0 }, Modifier.padding(vertical = 8.dp)) { Text("Agregar") }
+                if (state.recurring.isEmpty()) EmptyNote("Aún no tienes ninguno", "Por ejemplo: tu sueldo, la renta o el internet.", R.drawable.ilustracion_vacio_calendario)
             }
         }
-        items(state.recurring, key = { it.id }) { item ->
-            Row(
-                Modifier.fillMaxWidth().clickable { editing = item.id }.padding(horizontal = 20.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text(item.name, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        "${Money.format(item.amountCents, item.inUsd)}, día ${item.day}" + if (item.active) "" else ". En pausa",
-                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+        for ((title, list) in listOf("Ingresos" to incomes, "Gastos" to expenses)) {
+            if (list.isEmpty()) continue
+            item(key = title) { SectionTitle(title) }
+            items(list, key = { it.id }) { item ->
+                Row(
+                    Modifier.fillMaxWidth().clickable { editing = item.id }.padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    CategoryIcon(state.icons[item.categoryId] ?: "otros")
+                    Column(Modifier.weight(1f)) {
+                        Text(item.name, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "${Money.format(item.amountCents, item.inUsd)}, día ${item.day}" + if (item.active) "" else ". En pausa",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(item.active, { onActive(item, it) }, Modifier.semantics { contentDescription = "${item.name} activo" })
                 }
-                Switch(item.active, { onActive(item, it) }, Modifier.semantics { contentDescription = "${item.name} activo" })
             }
         }
     }
@@ -87,7 +94,11 @@ private fun RecurringDialog(
     var name by rememberSaveable { mutableStateOf(item?.name.orEmpty()) }
     var amount by rememberSaveable { mutableStateOf(item?.let { Money.toInput(it.amountCents) }.orEmpty()) }
     var day by rememberSaveable { mutableStateOf(item?.day?.toString().orEmpty()) }
-    var categoryId by rememberSaveable { mutableStateOf(item?.categoryId ?: 0L) }
+    var isIncome by rememberSaveable { mutableStateOf(state.categories.any { it.id == item?.categoryId && it.isIncome }) }
+    var pickedCategory by rememberSaveable { mutableStateOf(item?.categoryId ?: 0L) }
+    // Una categoría de gasto no sirve para un ingreso, ni al revés.
+    val categoryId = pickedCategory.takeIf { id -> state.categories.any { it.id == id && it.isIncome == isIncome } } ?: 0L
+    val kind = if (isIncome) "ingreso" else "gasto"
     var inUsd by rememberSaveable { mutableStateOf(item?.inUsd ?: false) }
     var thisMonth by rememberSaveable { mutableStateOf(true) }
     var askDelete by rememberSaveable { mutableStateOf(false) }
@@ -106,9 +117,10 @@ private fun RecurringDialog(
         // El formulario es largo: se reduce y se desplaza para que el teclado no tape los botones.
         modifier = Modifier.safeDrawingPadding(),
         properties = DialogProperties(decorFitsSystemWindows = false),
-        title = { Text(if (item == null) "Nuevo gasto fijo" else "Editar gasto fijo") },
+        title = { Text(if (item == null) "Nuevo $kind fijo" else "Editar $kind fijo") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Choice(typeOptions().take(2), if (isIncome) 1 else 0) { isIncome = it == 1 }
                 AppField(
                     name, { name = it.take(60) }, label = "Nombre",
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
@@ -117,20 +129,21 @@ private fun RecurringDialog(
                 AmountField(amount, { amount = it }, "Monto", usd = inUsd)
                 if (inUsd) {
                     Text(
-                        "Se convierte con la tasa oficial del día del pago.", style = MaterialTheme.typography.bodySmall,
+                        "Se convierte con la tasa oficial de ese día.", style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 AppField(
                     day, { day = it.filter(Char::isDigit).take(2) },
                     label = "Día del mes", isError = day.isNotEmpty() && dayNumber == null,
-                    supportingText = "Del 1 al 31. En meses cortos se usa el último día.",
+                    supportingText = "Del 1 al 31. En meses cortos se usa el último día." +
+                        if (isIncome) " Si te pagan por quincena, agrega uno por cada pago." else "",
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 )
                 CategoryChips(
-                    state.categories.filter { !it.isIncome && (!it.archived || it.id == item?.categoryId) },
+                    state.categories.filter { it.isIncome == isIncome && (!it.archived || it.id == item?.categoryId) },
                     categoryId, missing = false,
-                ) { categoryId = it }
+                ) { pickedCategory = it }
                 if (item == null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -143,7 +156,7 @@ private fun RecurringDialog(
                         Switch(thisMonth, { thisMonth = it }, Modifier.semantics { contentDescription = "Incluir este mes" })
                     }
                 } else {
-                    TextButton({ askDelete = true }) { Text("Borrar gasto fijo", color = MaterialTheme.colorScheme.error) }
+                    TextButton({ askDelete = true }) { Text("Borrar $kind fijo", color = MaterialTheme.colorScheme.error) }
                 }
             }
         },

@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.ericksv.gastos.domain.CategoryMonth
 import com.ericksv.gastos.domain.BudgetLevel
 import com.ericksv.gastos.domain.Budgets
+import com.ericksv.gastos.domain.EntryDate
 import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
 import com.ericksv.gastos.domain.Recurrence
@@ -72,7 +73,7 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
     /** No hace nada si entretanto se anotó algo. */
     suspend fun undoNothing(date: LocalDate) = dao.undoNothing(date.toString())
 
-    /** Solo cuenta lo nuevo con fecha de hoy: ni lo atrasado, ni editar, ni los gastos fijos. */
+    /** Solo cuenta lo nuevo con fecha de hoy: ni lo atrasado, ni editar, ni lo fijo que se anota solo. */
     private suspend fun noteDay(id: Long, date: String, today: LocalDate) {
         if (id == 0L && date == today.toString()) dao.insertNoted(listOf(NotedDay(date)))
     }
@@ -97,6 +98,7 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
 
     suspend fun saveExchange(item: CurrencyExchange, today: LocalDate = LocalDate.now()) {
         requireNotNull(Exchange.effectiveRate(item.usdCents, item.cordobaCents))
+        requireDate(item.date, today)
         db.withTransaction {
             if (item.id == 0L) dao.insert(item) else dao.update(item)
             noteDay(item.id, item.date, today)
@@ -110,8 +112,9 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
 
     val savingsTotal: Flow<SavingsTotal> = dao.savingsTotalFlow()
 
-    suspend fun saveSaving(item: Saving) {
+    suspend fun saveSaving(item: Saving, today: LocalDate = LocalDate.now()) {
         requireAmounts(item.amountCents, item.usdCents, item.rate)
+        requireDate(item.date, today)
         changeSavings { if (item.id == 0L) dao.insert(item) else dao.update(item) }
     }
 
@@ -124,6 +127,8 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
         if (total.cordobas < 0 || total.dollars < 0) throw NotEnoughSavingsException()
     }
 
+    private fun requireDate(date: String, today: LocalDate) = require(EntryDate.isAllowed(LocalDate.parse(date), today))
+
     private fun requireAmounts(cents: Long, usdCents: Long?, rate: Long?) {
         require(cents in 1..Money.MAX_CENTS)
         require(usdCents?.let { Exchange.toCordobas(it, requireNotNull(rate)) == cents } ?: true)
@@ -133,6 +138,7 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
 
     suspend fun saveMovement(item: Movement, today: LocalDate = LocalDate.now()): BudgetAlert? = db.withTransaction {
         requireAmounts(item.amountCents, item.usdCents, item.rate)
+        requireDate(item.date, today)
         val month = YearMonth.from(LocalDate.parse(item.date))
         val before = spent(item.categoryId, month)
         if (item.id == 0L) dao.insert(item) else dao.update(item)
@@ -185,7 +191,7 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
     }
 
     /**
-     * Anota los pagos pendientes hasta hoy. Se puede llamar muchas veces sin duplicar nada.
+     * Anota los ingresos y gastos fijos pendientes hasta hoy. Se puede llamar muchas veces sin duplicar nada.
      * Los de córdobas van primero: no esperan a internet.
      */
     suspend fun generateRecurring(today: LocalDate = LocalDate.now()): Int {
@@ -202,6 +208,7 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
 
     private suspend fun generate(today: LocalDate, inUsd: Boolean): Int = db.withTransaction {
         var created = 0
+        val incomes = dao.allCategories().filter { it.isIncome }.map { it.id }.toSet()
         dao.allRecurring().filter { it.active && it.inUsd == inUsd }.forEach { item ->
             var last: LocalDate? = null
             for (date in pending(item, today)) {
@@ -211,7 +218,7 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
                 if (cents == null) break
                 val id = dao.insertGenerated(
                     Movement(
-                        amountCents = cents, isIncome = false, categoryId = item.categoryId,
+                        amountCents = cents, isIncome = item.categoryId in incomes, categoryId = item.categoryId,
                         date = date.toString(), note = item.name,
                         recurringId = item.id, recurringMonth = YearMonth.from(date).toString(),
                         usdCents = if (inUsd) item.amountCents else null, rate = rate,

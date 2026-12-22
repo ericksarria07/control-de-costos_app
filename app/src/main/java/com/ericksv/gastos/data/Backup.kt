@@ -26,7 +26,8 @@ class InvalidBackupException(message: String) : Exception(message)
 
 object BackupFormat {
     const val APP = "com.ericksv.gastos"
-    const val VERSION = 7
+    /** El 8 admite ingresos fijos; las versiones anteriores de la app los rechazarían. */
+    const val VERSION = 8
     const val CURRENCY = "NIO"
     private val json = Json { encodeDefaults = true; prettyPrint = true }
 
@@ -69,7 +70,7 @@ object BackupFormat {
             b.categories.any { it.isIncome && !it.archived } &&
             b.recurring.all {
                 it.id > 0 && it.name.isNotBlank() && amountOk(it.amountCents) && it.day in 1..31 &&
-                    categories[it.categoryId]?.isIncome == false &&
+                    it.categoryId in categories &&
                     monthOk(it.firstMonth) && (it.lastMonth == null || monthOk(it.lastMonth))
             } &&
             b.movements.all {

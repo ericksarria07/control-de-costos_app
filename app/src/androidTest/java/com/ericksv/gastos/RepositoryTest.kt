@@ -35,6 +35,7 @@ class RepositoryTest {
     private var online = true
     private var requests = 0
     private val today = LocalDate.of(2026, 12, 19)
+    private val later = LocalDate.of(2027, 1, 31)
     private val december = YearMonth.of(2026, 12)
 
     @Before fun open() {
@@ -54,7 +55,7 @@ class RepositoryTest {
     @Test fun movimientosSeSeparanPorMes() = runBlocking {
         val c = expenseCategory().id
         for (date in listOf("2026-11-30", "2026-12-01", "2026-12-31", "2027-01-01")) {
-            repo.saveMovement(Movement(amountCents = 100, isIncome = false, categoryId = c, date = date))
+            repo.saveMovement(Movement(amountCents = 100, isIncome = false, categoryId = c, date = date), later)
         }
         assertEquals(listOf("2026-12-31", "2026-12-01"), repo.movements(december).first().map { it.date })
     }
@@ -117,7 +118,7 @@ class RepositoryTest {
         val c = expenseCategory().id
         val salary = repo.categories.first().first { it.name == "Sueldo" }.id
         repo.saveMovement(Movement(amountCents = 1000, isIncome = true, categoryId = salary, date = "2026-12-01"))
-        repo.saveMovement(Movement(amountCents = 300, isIncome = false, categoryId = c, date = "2026-12-31"))
+        repo.saveMovement(Movement(amountCents = 300, isIncome = false, categoryId = c, date = "2026-12-31"), later)
         repo.saveMovement(Movement(amountCents = 200, isIncome = false, categoryId = c, date = "2026-10-15"))
         repo.saveMovement(Movement(amountCents = 999, isIncome = false, categoryId = c, date = "2026-09-30"))
         repo.saveSaving(Saving(amountCents = 500, date = "2026-12-19"))
@@ -208,5 +209,30 @@ class RepositoryTest {
         assertEquals(2, repo.notedDays.first().size)
         repo.restore(copy)
         assertEquals(listOf("2026-12-19"), repo.notedDays.first())
+    }
+
+    @Test fun elIngresoFijoSeAnotaComoIngresoSinAdelantarse() = runBlocking {
+        val salary = repo.categories.first().first { it.name == "Sueldo" }.id
+        repo.saveRecurring(Recurring(name = "Quincena", amountCents = 900, categoryId = salary, day = 15, firstMonth = "2026-12"), today)
+        repo.saveRecurring(Recurring(name = "Fin de mes", amountCents = 700, categoryId = salary, day = 31, firstMonth = "2026-12"), today)
+        val first = repo.movements(december).first().single()
+        assertEquals(Triple("Quincena", true, "2026-12-15"), Triple(first.note, first.isIncome, first.date))
+        assertEquals(1, repo.generateRecurring(LocalDate.of(2026, 12, 31)))
+        assertEquals(1600L, repo.monthNets(december, 1).first().single().net)
+    }
+
+    @Test fun noSeGuardaNadaConFechaFutura() = runBlocking {
+        suspend fun fails(block: suspend () -> Unit) = try {
+            block()
+            false
+        } catch (_: IllegalArgumentException) {
+            true
+        }
+        val c = expenseCategory().id
+        assertTrue(fails { repo.saveMovement(Movement(amountCents = 100, isIncome = false, categoryId = c, date = "2026-12-20"), today) })
+        assertTrue(fails { repo.saveSaving(Saving(amountCents = 100, date = "2026-12-20"), today) })
+        assertTrue(fails { repo.saveExchange(CurrencyExchange(date = "2026-12-20", usdCents = 100, cordobaCents = 3650, toCordobas = true), today) })
+        assertTrue(repo.movements(december).first().isEmpty())
+        assertFalse(fails { repo.saveMovement(Movement(amountCents = 100, isIncome = false, categoryId = c, date = "2026-12-19"), today) })
     }
 }
