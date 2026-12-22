@@ -15,6 +15,8 @@ data class Preferences(
     val skippedSignIn: Boolean = false,
     /** Último mes cuyas historias se vieron o se descartaron, en formato AAAA-MM. */
     val storySeen: String = "",
+    /** Último día en que se celebró una meta de la racha (AAAA-MM-DD). */
+    val streakParty: String = "",
 )
 
 class AppSettings(context: Context) {
@@ -26,6 +28,7 @@ class AppSettings(context: Context) {
             lock = prefs.getBoolean(LOCK, false),
             skippedSignIn = prefs.getBoolean(SKIPPED, false),
             storySeen = prefs.getString(STORY, null).orEmpty(),
+            streakParty = prefs.getString(PARTY, null).orEmpty(),
         ),
     )
     val state = _state.asStateFlow()
@@ -40,6 +43,7 @@ class AppSettings(context: Context) {
             putBoolean(LOCK, next.lock)
             putBoolean(SKIPPED, next.skippedSignIn)
             putString(STORY, next.storySeen)
+            putString(PARTY, next.streakParty)
         }
         _state.value = next
     }
@@ -51,5 +55,6 @@ class AppSettings(context: Context) {
         const val LOCK = "bloqueo"
         const val SKIPPED = "sin_cuenta"
         const val STORY = "historia_vista"
+        const val PARTY = "racha_celebrada"
     }
 }

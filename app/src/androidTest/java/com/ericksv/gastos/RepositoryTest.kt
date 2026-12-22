@@ -168,4 +168,45 @@ class RepositoryTest {
         val rent = repo.movements(december).first().single { it.note == "Renta" }
         assertEquals(listOf(73249L, 2000L, 366243L), listOf(rent.amountCents, rent.usdCents, rent.rate))
     }
+
+    @Test fun soloCuentaLoAnotadoElMismoDia() = runBlocking {
+        val c = expenseCategory().id
+        fun item(date: String) = Movement(amountCents = 100, isIncome = false, categoryId = c, date = date)
+        repo.saveMovement(item("2026-12-18"), today)
+        repo.saveRecurring(Recurring(name = "Renta", amountCents = 500, categoryId = c, day = 19, firstMonth = "2026-12"), today)
+        repo.saveMovement(repo.movements(december).first().first { it.date == "2026-12-18" }.copy(date = "2026-12-19"), today)
+        assertEquals(emptyList<String>(), repo.notedDays.first())
+        assertFalse(repo.isNoted(today))
+
+        repo.saveMovement(item("2026-12-19"), today)
+        assertEquals(listOf("2026-12-19"), repo.notedDays.first())
+        repo.movements(december).first().forEach { repo.deleteMovement(it) }
+        assertTrue(repo.isNoted(today))
+        val tomorrow = today.plusDays(1)
+        repo.saveExchange(CurrencyExchange(date = "2026-12-20", usdCents = 100, cordobaCents = 3650, toCordobas = true), tomorrow)
+        assertTrue(repo.isNoted(tomorrow))
+    }
+
+    @Test fun hoyNoGasteSeDeshaceSoloSiNoSeAnotoNada() = runBlocking {
+        val c = expenseCategory().id
+        repo.noteNothing(today)
+        assertTrue(repo.isNoted(today))
+        repo.undoNothing(today)
+        assertFalse(repo.isNoted(today))
+        repo.noteNothing(today)
+        repo.saveMovement(Movement(amountCents = 100, isIncome = false, categoryId = c, date = "2026-12-19"), today)
+        repo.noteNothing(today)
+        repo.undoNothing(today)
+        assertTrue(repo.isNoted(today))
+    }
+
+    @Test fun restaurarUnaCopiaViejaConservaLaRacha() = runBlocking {
+        repo.noteNothing(today)
+        val copy = BackupFormat.decode(repo.exportBackup())
+        repo.noteNothing(today.plusDays(1))
+        repo.restore(copy.copy(notedDays = null))
+        assertEquals(2, repo.notedDays.first().size)
+        repo.restore(copy)
+        assertEquals(listOf("2026-12-19"), repo.notedDays.first())
+    }
 }

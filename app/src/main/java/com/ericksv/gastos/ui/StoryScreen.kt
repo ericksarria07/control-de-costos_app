@@ -467,7 +467,7 @@ private fun Fact(label: String, value: String) = Column {
 
 /** Hora y batería en blanco mientras duran las historias, también con el teléfono en modo claro. */
 @Composable
-private fun LightStatusBarText() {
+internal fun LightStatusBarText() {
     val activity = LocalActivity.current ?: return
     DisposableEffect(activity) {
         val bars = WindowCompat.getInsetsController(activity.window, activity.window.decorView)

@@ -1,7 +1,10 @@
 package com.ericksv.gastos
 
 import com.ericksv.gastos.domain.StoryEntry
+import com.ericksv.gastos.data.NotedDay
+import com.ericksv.gastos.domain.DayHeat
 import com.ericksv.gastos.domain.MonthStory
+import com.ericksv.gastos.domain.Streak
 import com.ericksv.gastos.domain.Liquid
 import com.ericksv.gastos.domain.CategoryIcons
 import com.ericksv.gastos.domain.Welcome
@@ -354,5 +357,43 @@ class DomainTest {
         assertEquals(YearMonth.of(2026, 12), MonthStory.due(LocalDate.of(2027, 1, 7), "2026-11"))
         assertNull(MonthStory.due(LocalDate.of(2027, 1, 8), ""))
         assertNull(MonthStory.due(LocalDate.of(2027, 1, 3), "2026-12"))
+    }
+
+    private fun noted(vararg dates: String) = dates.toList()
+
+    @Test fun `la racha sigue viva hasta medianoche y se corta al faltar un dia`() {
+        val today = LocalDate.of(2027, 1, 2)
+        val days = noted("2026-12-30", "2026-12-31", "2027-01-01")
+        assertEquals(Streak(3, false, listOf(false, false, false, true, true, true, false)), Streak.of(days, today))
+        assertEquals(4 to true, Streak.of(days + "2027-01-02", today).let { it.days to it.today })
+        assertEquals(0, Streak.of(days, today.plusDays(1)).days)
+        assertEquals(0, Streak.of(emptyList(), today).days)
+        // Una fecha futura no suma.
+        assertEquals(3, Streak.of(days + "2027-01-03", today).days)
+    }
+
+    @Test fun `la meta solo se alcanza el dia en que se cumple`() {
+        val today = LocalDate.of(2026, 12, 22)
+        fun run(count: Int, from: Long = 0) = Streak.of((0 until count).map { today.minusDays(it + from).toString() }, today).goal
+        assertEquals(listOf(null, 7, null, 30, 100), listOf(6, 7, 8, 30, 100).map { run(it) })
+        assertNull(run(7, from = 1))
+    }
+
+    @Test fun `el calor de los dias no se apaga con un pago grande`() {
+        val month = YearMonth.of(2027, 2)
+        val days = DayHeat.byDay(month, listOf("2027-02-01" to 800_000L, "2027-02-03" to 5_000L, "2027-02-03" to 3_000L, "2027-03-01" to 9L))
+        assertEquals(28, days.size)
+        assertEquals(listOf(800_000L, 0L, 8_000L), days.take(3))
+        assertEquals(1f, DayHeat.intensity(days[0], days.max()))
+        assertEquals(0.1f, DayHeat.intensity(days[2], days.max()), 0.001f)
+        assertEquals(0f, DayHeat.intensity(0, days.max()))
+        assertEquals(0f, DayHeat.intensity(0, 0))
+    }
+
+    @Test fun `las copias llevan la racha y las viejas la dejan en null`() {
+        val with = good.copy(notedDays = listOf(NotedDay("2026-12-19"), NotedDay("2026-12-20", noSpending = true)))
+        assertEquals(with, BackupFormat.decode(BackupFormat.encode(with)))
+        assertNull(BackupFormat.decode(BackupFormat.encode(good.copy(version = 6))).notedDays)
+        assertThrows(InvalidBackupException::class.java) { BackupFormat.decode(BackupFormat.encode(good.copy(notedDays = listOf(NotedDay("ayer"))))) }
     }
 }

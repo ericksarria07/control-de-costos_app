@@ -55,6 +55,8 @@ object Palette {
     )
 
     val light: ColorScheme = lightColorScheme(
+        // Botón de los avisos, que van sobre el fondo contrario.
+        inversePrimary = Color(0xFF9DBBFF),
         primary = Color.Black, onPrimary = Color.White,
         primaryContainer = Color(0xFFEEF3FF), onPrimaryContainer = Color.Black,
         // Opción elegida en botones y etiquetas.
@@ -73,6 +75,7 @@ object Palette {
         surfaceContainerHighest = Color(0xFFEEF3FF),
     )
     val dark: ColorScheme = darkColorScheme(
+        inversePrimary = ElectricBlue,
         primary = Color.White, onPrimary = Color.Black,
         primaryContainer = Color(0xFF0B1426), onPrimaryContainer = Color.White,
         secondary = Color.White, onSecondary = Color.Black,

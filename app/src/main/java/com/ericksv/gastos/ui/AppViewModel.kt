@@ -43,7 +43,9 @@ import com.ericksv.gastos.domain.StoryEntry
 import com.ericksv.gastos.domain.Spending
 import com.ericksv.gastos.domain.RemoteCopy
 import com.ericksv.gastos.domain.Search
+import com.ericksv.gastos.domain.Streak
 import com.ericksv.gastos.domain.Welcome
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -52,6 +54,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
@@ -79,6 +82,7 @@ data class UiState(
     /** Gasto por categoría del mes anterior, hasta el día [comparedUntil]. */
     val previous: List<CategoryMonth> = emptyList(),
     val comparedUntil: Int = 31,
+    val streak: Streak = Streak(),
     val loaded: Boolean = false,
 ) {
     val income = movements.filter { it.isIncome }.sumOf { it.amountCents }
@@ -148,8 +152,10 @@ class AppViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     private val rate = today.flatMapLatest { repo.rate(it) }
 
-    val state = combine(monthState, repo.categories, repo.recurring, rate) { data, cats, rec, rate ->
-        data.copy(categories = cats, recurring = rec, rate = rate, loaded = true)
+    private val streak = combine(repo.notedDays, today) { days, day -> Streak.of(days, day) }
+
+    val state = combine(monthState, repo.categories, repo.recurring, rate, streak) { data, cats, rec, rate, streak ->
+        data.copy(categories = cats, recurring = rec, rate = rate, streak = streak, loaded = true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
 
     /** Historias del mes que acaba de terminar, mientras toque ofrecerlas en Inicio. */
@@ -181,6 +187,32 @@ class AppViewModel(
     }
 
     fun dismissStory() { storyReady.value?.let { ready -> settings.update { it.copy(storySeen = ready.month.toString()) } } }
+
+    /** Meta de la racha que se está celebrando, en días; null si ninguna. */
+    val party = MutableStateFlow<Int?>(null)
+
+    fun closeParty() { party.value = null }
+
+    /** "Hoy no gasté": el día cuenta para la racha aunque no haya nada que anotar. */
+    fun noteNothing() = launchSafely {
+        val day = LocalDate.now()
+        repo.noteNothing(day)
+        _feel.trySend(Feel.DONE)
+        if (!celebrate(day)) _undos.trySend(Undo("Hoy ya cuenta para tu racha") { launchSafely { repo.undoNothing(day) } })
+    }
+
+    /** Si [day] completa una meta, la celebra una sola vez. */
+    private suspend fun celebrate(day: LocalDate): Boolean {
+        // La app pudo quedar abierta desde ayer.
+        today.value = day
+        val goal = Streak.of(repo.notedDays.first(), day).goal ?: return false
+        if (settings.state.value.streakParty == day.toString()) return false
+        settings.update { it.copy(streakParty = day.toString()) }
+        // Deja que se cierre la pantalla de anotar.
+        delay(450)
+        party.value = goal
+        return true
+    }
 
     /** Todo lo anotado, del más reciente al más antiguo. Solo se prepara mientras se busca; null hasta que esté listo. */
     val searchItems = combine(repo.everyMovement, repo.everyExchange, repo.categories) { movements, exchanges, categories ->
@@ -355,6 +387,7 @@ class AppViewModel(
                 else "Te acercas al límite de ${alert.category}: $amounts",
             )
         }
+        if (item.id == 0L) celebrate(LocalDate.now())
     }
 
     /** Aviso con botón Deshacer. */
@@ -389,6 +422,7 @@ class AppViewModel(
         if (item.id == 0L) month.value = YearMonth.from(LocalDate.parse(item.date))
         onSaved()
         say("Cambio guardado")
+        if (item.id == 0L) celebrate(LocalDate.now())
     }
 
     fun deleteExchange(item: CurrencyExchange, onDeleted: () -> Unit) = launchSafely {
