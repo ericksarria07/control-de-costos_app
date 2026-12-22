@@ -13,6 +13,8 @@ data class Preferences(
     val lock: Boolean = false,
     /** Eligió "Usar sin cuenta de Google" en la bienvenida. */
     val skippedSignIn: Boolean = false,
+    /** Último mes cuyas historias se vieron o se descartaron, en formato AAAA-MM. */
+    val storySeen: String = "",
 )
 
 class AppSettings(context: Context) {
@@ -23,6 +25,7 @@ class AppSettings(context: Context) {
             reminderTime = LocalTime.of(prefs.getInt(HOUR, 20), prefs.getInt(MINUTE, 0)),
             lock = prefs.getBoolean(LOCK, false),
             skippedSignIn = prefs.getBoolean(SKIPPED, false),
+            storySeen = prefs.getString(STORY, null).orEmpty(),
         ),
     )
     val state = _state.asStateFlow()
@@ -36,6 +39,7 @@ class AppSettings(context: Context) {
             putInt(MINUTE, next.reminderTime.minute)
             putBoolean(LOCK, next.lock)
             putBoolean(SKIPPED, next.skippedSignIn)
+            putString(STORY, next.storySeen)
         }
         _state.value = next
     }
@@ -46,5 +50,6 @@ class AppSettings(context: Context) {
         const val MINUTE = "minuto"
         const val LOCK = "bloqueo"
         const val SKIPPED = "sin_cuenta"
+        const val STORY = "historia_vista"
     }
 }

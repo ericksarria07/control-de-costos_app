@@ -86,6 +86,8 @@ fun count(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
 /** "noviembre", para usar dentro de una frase. */
 fun YearMonth.monthName(): String = format(DateTimeFormatter.ofPattern("LLLL", spanish))
 fun YearMonth.shortLabel(): String = format(shortMonthFormat).trimEnd('.')
+/** "martes 15". */
+fun LocalDate.weekLabel(): String = format(DateTimeFormatter.ofPattern("EEEE d", spanish))
 fun LocalDate.fullLabel(): String = format(fullFormat)
 fun LocalDate.dayLabel() = when (this) {
     LocalDate.now() -> "Hoy"

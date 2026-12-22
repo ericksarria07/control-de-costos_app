@@ -1,5 +1,12 @@
 package com.ericksv.gastos.ui
 
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import java.time.YearMonth
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -44,6 +51,7 @@ import kotlin.math.abs
 @Composable
 fun HomeScreen(
     state: UiState, onMove: (Long) -> Unit, onOpen: (Long) -> Unit, onOpenExchange: (Long) -> Unit,
+    storyMonth: YearMonth?, onStory: () -> Unit, onDismissStory: () -> Unit,
     copyDue: Boolean, onDeleteMovement: (Movement) -> Unit, onDeleteExchange: (CurrencyExchange) -> Unit,
     onSearch: () -> Unit, onSettings: () -> Unit, onLimits: () -> Unit,
 ) {
@@ -59,6 +67,7 @@ fun HomeScreen(
                 IconButton(onSettings) { Icon(Icons.Default.Settings, "Ajustes") }
             }
         }
+        if (storyMonth != null) item(key = "historia") { StoryCard(storyMonth, onStory, onDismissStory) }
         item { Balance(state) }
         if (copyDue) {
             item {
@@ -98,6 +107,27 @@ fun HomeScreen(
                 SwipeToDelete({ onDeleteExchange(it) }) { ExchangeRow(it) { onOpenExchange(it.id) } }
             }
         }
+    }
+}
+
+/** Invitación a ver las historias del mes que terminó. */
+@Composable
+private fun StoryCard(month: YearMonth, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.surface
+    Row(
+        Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.onSurface).clickable(onClickLabel = "Ver historias", onClick = onOpen)
+            .padding(start = 18.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.size(44.dp).background(appColors.block, CircleShape), Alignment.Center) {
+            Icon(Icons.Default.PlayArrow, null, tint = Color.White)
+        }
+        Column(Modifier.weight(1f)) {
+            Text("Tu ${month.monthName()} está listo", style = MaterialTheme.typography.titleMedium, color = ink)
+            Text("Míralo en un minuto", style = MaterialTheme.typography.bodySmall, color = ink)
+        }
+        IconButton(onDismiss) { Icon(Icons.Default.Close, "Quitar", tint = ink) }
     }
 }
 

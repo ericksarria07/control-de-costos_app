@@ -22,8 +22,8 @@ android {
         applicationId = "com.ericksv.gastos"
         minSdk = 26
         targetSdk = 37
-        versionCode = 16
-        versionName = "1.14"
+        versionCode = 17
+        versionName = "1.15"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
