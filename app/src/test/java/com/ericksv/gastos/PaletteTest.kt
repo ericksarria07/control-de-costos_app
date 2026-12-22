@@ -62,4 +62,14 @@ class PaletteTest {
             assertTrue(contrast(scheme.onError, scheme.error) >= 4.5f)
         }
     }
+
+    @Test fun `el saldo se lee dentro y fuera del agua`() {
+        for ((scheme, colors) in listOf(Palette.light to Palette.lightColors, Palette.dark to Palette.darkColors)) {
+            assertTrue(contrast(Color.White, colors.block) >= 4.5f)
+            // Fuera del agua, el texto cae sobre el fondo o sobre la ola de atrás.
+            val back = colors.soft.copy(alpha = 0.55f).compositeOver(colors.panel)
+            for (behind in listOf(colors.panel, back)) assertTrue(contrast(scheme.onSurface, behind) >= 4.5f)
+            assertTrue(contrast(scheme.error, colors.panel) >= 4.5f)
+        }
+    }
 }
