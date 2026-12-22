@@ -1,5 +1,6 @@
 package com.ericksv.gastos
 
+import com.ericksv.gastos.domain.Liquid
 import com.ericksv.gastos.domain.CategoryIcons
 import com.ericksv.gastos.domain.Welcome
 import java.time.LocalDateTime
@@ -274,5 +275,46 @@ class DomainTest {
         val old = BackupFormat.encode(good).replace(Regex(""",\s*"icon"\s*:\s*"""""), "")
         assertTrue("icon" !in old)
         assertEquals(good, BackupFormat.decode(old))
+    }
+
+    @Test fun `el nivel del agua es la parte de los ingresos que queda`() {
+        assertEquals(Liquid.FULL, Liquid.levelFor(1000, 0), 0.0001f)
+        assertEquals(Liquid.FULL / 2, Liquid.levelFor(1000, 500), 0.0001f)
+        assertEquals(Liquid.LEAST, Liquid.levelFor(100_000, 99_999), 0.0001f)
+        for ((income, spent) in listOf(0L to 0L, 0L to 500L, 1000L to 1000L, 1000L to 5000L)) {
+            assertEquals(0f, Liquid.levelFor(income, spent), 0f)
+        }
+    }
+
+    @Test fun `el agua se calma en su nivel y nunca se sale`() {
+        // Cuadros normales, a 120 por segundo, y muy lentos; con golpes fuertes e inclinación al máximo.
+        for (frame in listOf(1f / 120, 1f / 60, 0.3f)) for (level in listOf(0f, 0.06f, 0.5f, Liquid.FULL)) {
+            val water = Liquid()
+            water.fillTo(level)
+            var frames = 0
+            repeat(200) {
+                if (it % 10 == 0) water.splash(it / 200f, if (it % 20 == 0) 50f else -50f)
+                water.lean(if (it % 3 == 0) 9f else -9f)
+                water.step(frame)
+                for (i in 0 until Liquid.COLUMNS) assertTrue(water.surface(i) in 0f..1f)
+            }
+            water.lean(0f)
+            while (!water.calm && frames < 2000) { water.step(frame); frames++ }
+            assertTrue("no se calmó con cuadros de $frame", water.calm)
+            assertEquals(level, water.surface(0), 0.003f)
+        }
+    }
+
+    @Test fun `el agua va hacia el lado mas bajo y sin animaciones aparece quieta`() {
+        val water = Liquid()
+        water.fillTo(0.5f)
+        water.lean(0.5f)
+        repeat(2000) { water.step(1f / 60) }
+        assertTrue(water.surface(0) > water.surface(Liquid.COLUMNS - 1) + 0.05f)
+        water.fillTo(0.3f)
+        water.settle()
+        assertTrue(water.calm)
+        assertEquals(0.3f, water.surface(0), 0f)
+        assertEquals(0.3f, water.surface(Liquid.COLUMNS - 1), 0f)
     }
 }

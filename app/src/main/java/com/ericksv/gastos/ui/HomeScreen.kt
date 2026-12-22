@@ -10,9 +10,6 @@ import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.SwipeToDismissBox
 import com.ericksv.gastos.R
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,16 +28,10 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import com.ericksv.gastos.data.CurrencyExchange
 import com.ericksv.gastos.data.Movement
@@ -114,13 +105,10 @@ fun HomeScreen(
 private fun Balance(state: UiState) {
     val short = state.balance < 0
     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp)) {
-        Text(if (short) "Te faltan" else "Te quedan", style = MaterialTheme.typography.bodyLarge)
-        BigAmount(
-            state.money(abs(state.balance)), Modifier.fillMaxWidth(),
-            color = if (short) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+        LiquidBalance(
+            if (short) "Te faltan" else "Te quedan", state.money(abs(state.balance)), short, state.income, state.spent,
         )
-        MonthBar(state)
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             Figure("Gastaste", state.money(state.spent), appColors.spent, Alignment.Start, Modifier.weight(1f))
             Figure("Ingresaste", state.money(state.income), appColors.yours, Alignment.End, Modifier.weight(1f))
         }
@@ -131,25 +119,6 @@ private fun Balance(state: UiState) {
             Detail(rateLabel(state))
         }
     }
-}
-
-/** El ancho completo son los ingresos: en negro lo gastado y en azul lo que queda. Se llena una vez al abrir. */
-@Composable
-private fun MonthBar(state: UiState) {
-    val target = when {
-        state.income > 0 -> (state.spent.toDouble() / state.income).toFloat().coerceAtMost(1f)
-        state.spent > 0 -> 1f
-        else -> 0f
-    }
-    var shown by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) { shown = true }
-    val fraction by animateFloatAsState(
-        if (shown) target else 0f, tween(800, easing = FastOutSlowInEasing), label = "barra del mes",
-    )
-    SpentBar(
-        fraction, rest = if (state.income > 0) appColors.yours else appColors.panel, height = 28.dp,
-        modifier = Modifier.padding(top = 16.dp).clearAndSetSemantics {},
-    )
 }
 
 private fun rateLabel(state: UiState): String {
