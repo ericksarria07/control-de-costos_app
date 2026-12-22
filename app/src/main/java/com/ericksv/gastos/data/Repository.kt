@@ -89,6 +89,9 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
 
     suspend fun deleteExchange(item: CurrencyExchange) = dao.delete(item)
 
+    /** Devuelve tal cual un cambio borrado, con su mismo identificador. */
+    suspend fun restoreExchange(item: CurrencyExchange) { dao.insert(item) }
+
     val savingsTotal: Flow<SavingsTotal> = dao.savingsTotalFlow()
 
     suspend fun saveSaving(item: Saving) {
@@ -130,6 +133,9 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
         dao.spent(categoryId, month.atDay(1).toString(), month.atEndOfMonth().toString())
 
     suspend fun deleteMovement(item: Movement) = dao.delete(item)
+
+    /** Devuelve tal cual un movimiento borrado, con su mismo identificador. */
+    suspend fun restoreMovement(item: Movement) { dao.insert(item) }
 
     suspend fun saveCategory(item: Category) {
         if (item.id == 0L) dao.insert(item) else dao.update(item)

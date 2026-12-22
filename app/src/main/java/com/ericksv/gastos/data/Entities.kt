@@ -16,6 +16,8 @@ data class Category(
     val isIncome: Boolean,
     val budgetCents: Long? = null,
     val archived: Boolean = false,
+    /** Icono elegido (ver CategoryIcons); vacío si se adivina por el nombre. */
+    @ColumnInfo(defaultValue = "") val icon: String = "",
 )
 
 /**

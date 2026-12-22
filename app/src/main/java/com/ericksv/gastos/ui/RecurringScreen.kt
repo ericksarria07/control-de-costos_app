@@ -1,5 +1,6 @@
 package com.ericksv.gastos.ui
 
+import com.ericksv.gastos.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -54,7 +55,7 @@ fun RecurringScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                 )
                 Button({ editing = 0 }, Modifier.padding(vertical = 8.dp)) { Text("Agregar gasto fijo") }
-                if (state.recurring.isEmpty()) EmptyNote("Aún no tienes ninguno", "Por ejemplo: renta, internet o gimnasio.")
+                if (state.recurring.isEmpty()) EmptyNote("Aún no tienes ninguno", "Por ejemplo: renta, internet o gimnasio.", R.drawable.ilustracion_vacio_calendario)
             }
         }
         items(state.recurring, key = { it.id }) { item ->

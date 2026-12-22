@@ -1,5 +1,18 @@
 package com.ericksv.gastos.ui
 
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import com.ericksv.gastos.domain.CategoryIcons
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -79,7 +92,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimit
             }
             item {
                 SectionTitle("Presupuestos")
-                SettingRow("Límites mensuales", onLimits)
+                SettingRow("Límites mensuales", onClick = onLimits)
             }
             item {
                 SectionTitle("Copia de seguridad")
@@ -111,7 +124,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimit
             listOf("Categorías de gasto" to false, "Categorías de ingreso" to true).forEach { (title, income) ->
                 item { SectionTitle(title) }
                 items(state.categories.filter { it.isIncome == income && !it.archived }, key = { it.id }) {
-                    SettingRow(it.name) { editing = it.id }
+                    SettingRow(it.name, state.icons[it.id]) { editing = it.id }
                 }
                 item {
                     TextButton({ newIsIncome = income; editing = 0 }, Modifier.padding(horizontal = 8.dp)) {
@@ -156,8 +169,12 @@ private fun openBackupSettings(context: Context) {
 }
 
 @Composable
-private fun SettingRow(title: String, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 14.dp)) {
+private fun SettingRow(title: String, icon: String? = null, onClick: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = if (icon != null) 10.dp else 14.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) CategoryIcon(icon, size = 36.dp)
         Text(title, style = MaterialTheme.typography.bodyLarge)
     }
 }
@@ -168,18 +185,35 @@ private fun CategoryDialog(
     onSave: (Category) -> Unit, onRemove: (Category) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf(item?.name.orEmpty()) }
+    var chosen by rememberSaveable { mutableStateOf(item?.icon.orEmpty()) }
+    // Mientras no se elija uno, el icono sigue al nombre.
+    val icon = CategoryIcons.of(name, chosen, income)
     val siblings = state.categories.filter { it.isIncome == income && !it.archived && it.id != item?.id }
     val repeated = siblings.any { it.name.equals(name.trim(), ignoreCase = true) }
     AppDialog(
         onDismissRequest = onDismiss,
         title = { Text(if (item == null) "Nueva categoría" else "Editar categoría") },
         text = {
-            Column {
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 AppField(
                     name, { name = it.take(40) }, label = "Nombre",
                     isError = repeated, supportingText = if (repeated) "Ya existe una con ese nombre" else null,
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
                 )
+                Text("Icono", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    CategoryIcons.all.forEach { key ->
+                        val selected = key == icon
+                        CategoryIcon(
+                            key,
+                            Modifier.clip(CircleShape).selectable(selected, role = Role.RadioButton) { chosen = key }
+                                .semantics { contentDescription = "Icono $key" },
+                            size = 44.dp,
+                            background = if (selected) appColors.capsule else appColors.panel,
+                            tint = if (selected) appColors.onCapsule else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 // Siempre debe quedar al menos una de cada tipo.
                 if (item != null && siblings.isNotEmpty()) {
                     TextButton({ onRemove(item); onDismiss() }) {
@@ -190,7 +224,7 @@ private fun CategoryDialog(
         },
         confirmButton = {
             DialogButton(
-                "Guardar", { onSave((item ?: Category(name = "", isIncome = income)).copy(name = name.trim())); onDismiss() },
+                "Guardar", { onSave((item ?: Category(name = "", isIncome = income)).copy(name = name.trim(), icon = chosen)); onDismiss() },
                 enabled = name.isNotBlank() && !repeated,
             )
         },

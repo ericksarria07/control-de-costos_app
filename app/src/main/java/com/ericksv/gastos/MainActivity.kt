@@ -38,6 +38,14 @@ class MainActivity : FragmentActivity(), LockControl {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // Al girar el teléfono o cambiar a modo oscuro, Android rehace la pantalla: no es una apertura nueva.
+        // Si Android cerró la app mientras estaba fuera, se cuenta el tiempo desde que salió.
+        if (savedInstanceState != null) {
+            firstOpen = false
+            locked.value = savedInstanceState.getBoolean(LOCKED)
+            leftAt = savedInstanceState.getLong(LEFT_AT)
+            if (leftAt > SystemClock.elapsedRealtime()) firstOpen = true
+        }
         openAdd.value = intent.wantsAdd()
         setContent {
             CompositionLocalProvider(LocalLockControl provides this) {
@@ -63,6 +71,12 @@ class MainActivity : FragmentActivity(), LockControl {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) setRecentsScreenshotEnabled(!settings.state.value.lock)
         viewModel.onAppOpened()
         if (lockNow) unlock()
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        super.onSaveInstanceState(outState)
+        outState.putBoolean(LOCKED, locked.value)
+        outState.putLong(LEFT_AT, if (isChangingConfigurations) SystemClock.elapsedRealtime() else leftAt)
     }
 
     override fun onStop() {
@@ -105,6 +119,8 @@ class MainActivity : FragmentActivity(), LockControl {
 
     companion object {
         const val OPEN = "abrir"
+        private const val LOCKED = "bloqueada"
+        private const val LEFT_AT = "salio"
         const val ADD = "anotar"
         private const val KINDS = BIOMETRIC_WEAK or DEVICE_CREDENTIAL
 
