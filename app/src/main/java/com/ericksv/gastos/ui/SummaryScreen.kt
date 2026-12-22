@@ -75,6 +75,8 @@ fun SummaryScreen(state: UiState, onMove: (Long) -> Unit, onPick: (YearMonth) ->
                 }
             }
         } else {
+            item { SectionTitle("Día a día") }
+            item(key = "calendario") { MonthCalendar(state, onOpen) }
             item { SectionTitle("Por categoría") }
         }
         itemsIndexed(rows, key = { _, row -> row.key }) { index, (id, cents) ->

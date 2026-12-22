@@ -61,4 +61,21 @@ class MigrationTest {
             }
         }
     }
+
+    @Test fun actualizarDeLaSeisALaSieteEmpiezaLaRachaEnCero() {
+        helper.createDatabase("racha", 6).use { db ->
+            db.execSQL("INSERT INTO categories (id, name, isIncome, archived, icon) VALUES (1, 'Comida', 0, 0, '')")
+            db.execSQL("INSERT INTO movements (id, amountCents, isIncome, categoryId, date, note) VALUES (1, 1250, 0, 1, '2026-12-19', 'pan')")
+        }
+        helper.runMigrationsAndValidate("racha", 7, true).use { db ->
+            db.query("SELECT amountCents, note FROM movements").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(1250L to "pan", it.getLong(0) to it.getString(1))
+            }
+            db.query("SELECT COUNT(*) FROM noted_days").use {
+                assertTrue(it.moveToFirst())
+                assertEquals(0L, it.getLong(0))
+            }
+        }
+    }
 }

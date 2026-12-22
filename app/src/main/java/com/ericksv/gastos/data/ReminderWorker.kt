@@ -29,7 +29,7 @@ class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWork
     override suspend fun doWork(): Result {
         val app = applicationContext as GastosApp
         val preferences = app.settings.state.value
-        if (preferences.reminder && !app.repository.anythingOn(LocalDate.now())) notify(applicationContext)
+        if (preferences.reminder && !app.repository.isNoted(LocalDate.now())) notify(applicationContext)
         schedule(applicationContext, preferences)
         return Result.success()
     }

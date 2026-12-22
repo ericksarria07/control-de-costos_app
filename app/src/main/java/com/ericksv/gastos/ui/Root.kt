@@ -68,6 +68,7 @@ fun GastosRoot(vm: AppViewModel, openAdd: MutableStateFlow<Boolean>) {
     val copy by vm.copy.collectAsStateWithLifecycle()
     val ready by vm.storyReady.collectAsStateWithLifecycle()
     val story by vm.story.collectAsStateWithLifecycle()
+    val party by vm.party.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     val snackbar = remember { SnackbarHostState() }
@@ -146,6 +147,7 @@ fun GastosRoot(vm: AppViewModel, openAdd: MutableStateFlow<Boolean>) {
                                 onStory = vm::openStory, onDismissStory = vm::dismissStory,
                                 copyDue = copy.due, onDeleteMovement = vm::deleteWithUndo, onDeleteExchange = vm::deleteWithUndo,
                                 onSearch = { go("buscar") }, onSettings = { go("ajustes") }, onLimits = { go("limites") },
+                                onNothing = vm::noteNothing,
                             )
                         }
                         composable("resumen") { SummaryScreen(state, vm::moveMonth, vm::showMonth, onOpen = { go("movimiento/$it") }) }
@@ -212,6 +214,11 @@ fun GastosRoot(vm: AppViewModel, openAdd: MutableStateFlow<Boolean>) {
                 Modifier.align(Alignment.BottomCenter).windowInsetsPadding(sides).imePadding()
                     .padding(bottom = if (current >= 0) barSpace - BarMargin else bottomInset),
             )
+            var lastParty by remember { mutableIntStateOf(0) }
+            LaunchedEffect(party) { party?.let { lastParty = it } }
+            AnimatedVisibility(party != null, enter = slideInVertically(tween(SLIDE)) { it }, exit = slideOutVertically(tween(SLIDE - 60)) { it }) {
+                StreakParty(party ?: lastParty, vm::closeParty)
+            }
             if (locked) LockScreen { lock.unlock() }
         }
     }

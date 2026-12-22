@@ -48,14 +48,14 @@ data class MonthStory(
             // Si hay empate gana la primera en orden, para que siempre salga la misma.
             val star = expenses.groupBy { it.categoryId }.mapValues { (_, items) -> items.sumOf { it.cents } }
                 .entries.sortedBy { it.key }.maxBy { it.value }
-            val days = expenses.groupBy { LocalDate.parse(it.date).dayOfMonth }.mapValues { (_, items) -> items.sumOf { it.cents } }
-            val dearest = days.entries.sortedBy { it.key }.maxBy { it.value }
+            val byDay = DayHeat.byDay(month, expenses.map { it.date to it.cents })
+            val dearest = byDay.indices.maxBy { byDay[it] }
             return MonthStory(
                 month, entries.size, entries.map { it.date }.distinct().size,
                 income = entries.filter { it.isIncome }.sumOf { it.cents }, spent = expenses.sumOf { it.cents }, before = before,
                 starCategory = star.key, starCents = star.value,
-                dearestDay = month.atDay(dearest.key), dearestCents = dearest.value,
-                byDay = (1..month.lengthOfMonth()).map { days[it] ?: 0 }, saved = saved,
+                dearestDay = month.atDay(dearest + 1), dearestCents = byDay[dearest],
+                byDay = byDay, saved = saved,
             )
         }
 

@@ -37,7 +37,7 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
 
     /** Avisa al empezar y cada vez que cambia algo que entra en las copias. */
     val changes: Flow<Set<String>> =
-        db.invalidationTracker.createFlow("categories", "movements", "recurring", "savings", "exchanges")
+        db.invalidationTracker.createFlow("categories", "movements", "recurring", "savings", "exchanges", "noted_days")
 
     suspend fun savedRate(date: LocalDate): Rate? = dao.nearestRate(date.toString())
 
@@ -61,8 +61,21 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
     fun savings(month: YearMonth): Flow<List<Saving>> =
         dao.savings(month.atDay(1).toString(), month.atEndOfMonth().toString())
 
-    /** Si ese día se anotó algún movimiento o cambio de moneda. */
-    suspend fun anythingOn(date: LocalDate): Boolean = dao.anythingOn(date.toString())
+    /** Días que cuentan para la racha (AAAA-MM-DD). */
+    val notedDays: Flow<List<String>> = dao.notedDays()
+
+    suspend fun isNoted(date: LocalDate): Boolean = dao.isNoted(date.toString())
+
+    /** Cuenta un día en que no se gastó nada. No pisa uno en que ya se anotó algo. */
+    suspend fun noteNothing(date: LocalDate) { dao.insertNothing(NotedDay(date.toString(), noSpending = true)) }
+
+    /** No hace nada si entretanto se anotó algo. */
+    suspend fun undoNothing(date: LocalDate) = dao.undoNothing(date.toString())
+
+    /** Solo cuenta lo nuevo con fecha de hoy: ni lo atrasado, ni editar, ni los gastos fijos. */
+    private suspend fun noteDay(id: Long, date: String, today: LocalDate) {
+        if (id == 0L && date == today.toString()) dao.insertNoted(listOf(NotedDay(date)))
+    }
 
     /** Gasto por categoría entre el primer día de [first] y el día [untilDay] de [last]. */
     fun spending(first: YearMonth, last: YearMonth, untilDay: Int = 31): Flow<List<CategoryMonth>> =
@@ -82,9 +95,12 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
 
     suspend fun exchange(id: Long): CurrencyExchange? = dao.exchange(id)
 
-    suspend fun saveExchange(item: CurrencyExchange) {
+    suspend fun saveExchange(item: CurrencyExchange, today: LocalDate = LocalDate.now()) {
         requireNotNull(Exchange.effectiveRate(item.usdCents, item.cordobaCents))
-        if (item.id == 0L) dao.insert(item) else dao.update(item)
+        db.withTransaction {
+            if (item.id == 0L) dao.insert(item) else dao.update(item)
+            noteDay(item.id, item.date, today)
+        }
     }
 
     suspend fun deleteExchange(item: CurrencyExchange) = dao.delete(item)
@@ -115,11 +131,12 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
 
     suspend fun movement(id: Long): Movement? = dao.movement(id)
 
-    suspend fun saveMovement(item: Movement): BudgetAlert? = db.withTransaction {
+    suspend fun saveMovement(item: Movement, today: LocalDate = LocalDate.now()): BudgetAlert? = db.withTransaction {
         requireAmounts(item.amountCents, item.usdCents, item.rate)
         val month = YearMonth.from(LocalDate.parse(item.date))
         val before = spent(item.categoryId, month)
         if (item.id == 0L) dao.insert(item) else dao.update(item)
+        noteDay(item.id, item.date, today)
         if (item.isIncome) return@withTransaction null
 
         val category = dao.category(item.categoryId) ?: return@withTransaction null
@@ -213,7 +230,7 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
             Backup(
                 BackupFormat.APP, BackupFormat.VERSION, BackupFormat.CURRENCY,
                 dao.allCategories(), dao.allMovements(), dao.allRecurring(), dao.allSavings(),
-                dao.allExchanges(),
+                dao.allExchanges(), dao.allNotedDays(),
             ),
         )
     }
@@ -231,6 +248,11 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
             dao.insertMovements(backup.movements)
             dao.insertSavings(backup.savings)
             dao.insertExchanges(backup.exchanges)
+            // Las copias anteriores a la racha no la traen: se conserva la del teléfono.
+            backup.notedDays?.let {
+                dao.clearNotedDays()
+                dao.insertNoted(it)
+            }
         }
     }
 }

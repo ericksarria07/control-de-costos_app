@@ -53,7 +53,7 @@ fun HomeScreen(
     state: UiState, onMove: (Long) -> Unit, onOpen: (Long) -> Unit, onOpenExchange: (Long) -> Unit,
     storyMonth: YearMonth?, onStory: () -> Unit, onDismissStory: () -> Unit,
     copyDue: Boolean, onDeleteMovement: (Movement) -> Unit, onDeleteExchange: (CurrencyExchange) -> Unit,
-    onSearch: () -> Unit, onSettings: () -> Unit, onLimits: () -> Unit,
+    onSearch: () -> Unit, onSettings: () -> Unit, onLimits: () -> Unit, onNothing: () -> Unit,
 ) {
     if (!state.loaded) return
     val budgets = state.categories.filter { !it.archived && it.budgetCents != null }
@@ -69,6 +69,7 @@ fun HomeScreen(
         }
         if (storyMonth != null) item(key = "historia") { StoryCard(storyMonth, onStory, onDismissStory) }
         item { Balance(state) }
+        if (state.month == YearMonth.now()) item(key = "racha") { StreakRow(state.streak, onNothing) }
         if (copyDue) {
             item {
                 Text(

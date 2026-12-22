@@ -23,10 +23,13 @@ interface GastosDao {
     @Query("SELECT * FROM movements WHERE date >= :from AND date <= :to ORDER BY date DESC, id DESC")
     fun movements(from: String, to: String): Flow<List<Movement>>
 
-    @Query(
-        "SELECT EXISTS(SELECT 1 FROM movements WHERE date = :date) OR EXISTS(SELECT 1 FROM exchanges WHERE date = :date)",
-    )
-    suspend fun anythingOn(date: String): Boolean
+    @Query("SELECT date FROM noted_days") fun notedDays(): Flow<List<String>>
+    @Query("SELECT EXISTS(SELECT 1 FROM noted_days WHERE date = :date)") suspend fun isNoted(date: String): Boolean
+    @Query("SELECT * FROM noted_days ORDER BY date") suspend fun allNotedDays(): List<NotedDay>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertNoted(items: List<NotedDay>)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun insertNothing(item: NotedDay): Long
+    @Query("DELETE FROM noted_days WHERE date = :date AND noSpending = 1") suspend fun undoNothing(date: String)
+    @Query("DELETE FROM noted_days") suspend fun clearNotedDays()
 
     @Query("SELECT * FROM movements") fun everyMovement(): Flow<List<Movement>>
     @Query("SELECT * FROM exchanges") fun everyExchange(): Flow<List<CurrencyExchange>>
@@ -135,11 +138,11 @@ interface GastosDao {
 }
 
 @Database(
-    entities = [Category::class, Movement::class, Recurring::class, Rate::class, Saving::class, CurrencyExchange::class],
-    version = 6,
+    entities = [Category::class, Movement::class, Recurring::class, Rate::class, Saving::class, CurrencyExchange::class, NotedDay::class],
+    version = 7,
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
-        AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 4, to = 5), AutoMigration(from = 5, to = 6), AutoMigration(from = 6, to = 7),
     ],
 )
 abstract class GastosDatabase : RoomDatabase() {

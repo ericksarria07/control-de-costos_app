@@ -34,8 +34,11 @@ import androidx.glance.text.TextStyle
 import com.ericksv.gastos.GastosApp
 import com.ericksv.gastos.MainActivity
 import com.ericksv.gastos.domain.Money
+import com.ericksv.gastos.domain.Streak
 import com.ericksv.gastos.ui.UiState
+import com.ericksv.gastos.ui.label
 import kotlinx.coroutines.flow.first
+import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.math.abs
 
@@ -45,11 +48,13 @@ class SummaryWidget : GlanceAppWidget() {
         val app = context.applicationContext as GastosApp
         val month = YearMonth.now()
         val first = app.repository.movements(month).first()
+        val firstNoted = app.repository.notedDays.first()
         provideContent {
             // Se leen en vivo: mientras el widget está abierto, Android solo lo vuelve a dibujar, no lo vuelve a crear.
             val movements by app.repository.movements(month).collectAsState(first)
             val preferences by app.settings.state.collectAsState()
-            Content(context, UiState(month, movements), preferences.lock)
+            val noted by app.repository.notedDays.collectAsState(firstNoted)
+            Content(context, UiState(month, movements, streak = Streak.of(noted, LocalDate.now())), preferences.lock)
         }
     }
 
@@ -57,6 +62,7 @@ class SummaryWidget : GlanceAppWidget() {
     private fun Content(context: Context, state: UiState, hidden: Boolean) {
         val ink = ColorProvider(Color.Black, Color.White)
         val soft = ColorProvider(Color(0xFF55617A), Color(0xFF98A4BC))
+        val blue = ColorProvider(Color(0xFF1447E6), Color(0xFF4D82FF))
         val short = state.balance < 0
         val amount = ColorProvider(if (short) Color(0xFFC4232F) else Color.Black, if (short) Color(0xFFFF8A8F) else Color.White)
         val open = actionStartActivity(Intent(context, MainActivity::class.java))
@@ -72,6 +78,10 @@ class SummaryWidget : GlanceAppWidget() {
                 Text(if (short) "Te faltan" else "Te quedan", style = TextStyle(color = soft, fontSize = 13.sp))
                 Text(Money.format(abs(state.balance)), style = TextStyle(color = amount, fontSize = 26.sp, fontWeight = FontWeight.Bold), maxLines = 1)
                 Text("Gastaste ${Money.format(state.spent)}", style = TextStyle(color = soft, fontSize = 13.sp), maxLines = 1)
+            }
+            // No muestra dinero, así que también sale con el bloqueo activado.
+            if (state.streak.days > 0) {
+                Text(state.streak.label(), style = TextStyle(color = blue, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
             }
             Spacer(GlanceModifier.height(10.dp))
             Row(GlanceModifier.fillMaxWidth()) {

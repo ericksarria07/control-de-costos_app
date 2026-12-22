@@ -98,6 +98,14 @@ data class CurrencyExchange(
     val note: String = "",
 )
 
+/**
+ * Día que cuenta para la racha: se anotó algo ese mismo día. [noSpending] si solo se tocó "Hoy no gasté",
+ * que es lo único que se puede deshacer.
+ */
+@Serializable
+@Entity(tableName = "noted_days")
+data class NotedDay(@PrimaryKey val date: String, val noSpending: Boolean = false)
+
 /** Lo ahorrado en todos los meses menos los retiros, cada moneda por su lado. */
 data class SavingsTotal(val cordobas: Long = 0, val dollars: Long = 0)
 
