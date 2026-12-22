@@ -1,5 +1,6 @@
 package com.ericksv.gastos.ui
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.animation.AnimatedVisibility
@@ -65,6 +66,8 @@ private const val EXCHANGE = "cambio/{id}"
 fun GastosRoot(vm: AppViewModel, openAdd: MutableStateFlow<Boolean>) {
     val state by vm.state.collectAsStateWithLifecycle()
     val copy by vm.copy.collectAsStateWithLifecycle()
+    val ready by vm.storyReady.collectAsStateWithLifecycle()
+    val story by vm.story.collectAsStateWithLifecycle()
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     val snackbar = remember { SnackbarHostState() }
@@ -138,6 +141,9 @@ fun GastosRoot(vm: AppViewModel, openAdd: MutableStateFlow<Boolean>) {
                             HomeScreen(
                                 state, vm::moveMonth, onOpen = { go("movimiento/$it") },
                                 onOpenExchange = { go("cambio/$it") },
+                                // Solo en el mes actual: al revisar otros meses no viene al caso.
+                                storyMonth = ready?.month?.takeIf { state.month == it.plusMonths(1) },
+                                onStory = vm::openStory, onDismissStory = vm::dismissStory,
                                 copyDue = copy.due, onDeleteMovement = vm::deleteWithUndo, onDeleteExchange = vm::deleteWithUndo,
                                 onSearch = { go("buscar") }, onSettings = { go("ajustes") }, onLimits = { go("limites") },
                             )
@@ -193,6 +199,12 @@ fun GastosRoot(vm: AppViewModel, openAdd: MutableStateFlow<Boolean>) {
                         }
                     },
                 )
+            }
+            // Mientras se cierra hay que seguir dibujando la última.
+            var lastStory by remember { mutableStateOf(story) }
+            LaunchedEffect(story) { if (story != null) lastStory = story }
+            AnimatedVisibility(story != null, enter = slideInVertically(tween(SLIDE)) { it }, exit = slideOutVertically(tween(SLIDE - 60)) { it }) {
+                (story ?: lastStory)?.let { StoryScreen(it, state.names, state.icons, vm::closeStory) }
             }
             if (welcome) WelcomeScreen(vm)
             SnackbarHost(

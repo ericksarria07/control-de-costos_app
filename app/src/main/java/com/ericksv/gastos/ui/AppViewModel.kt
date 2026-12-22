@@ -37,7 +37,9 @@ import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.CategoryIcons
 import com.ericksv.gastos.domain.CategoryMonth
 import com.ericksv.gastos.domain.Money
+import com.ericksv.gastos.domain.MonthStory
 import com.ericksv.gastos.domain.MonthValue
+import com.ericksv.gastos.domain.StoryEntry
 import com.ericksv.gastos.domain.Spending
 import com.ericksv.gastos.domain.RemoteCopy
 import com.ericksv.gastos.domain.Search
@@ -49,6 +51,9 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.receiveAsFlow
@@ -146,6 +151,36 @@ class AppViewModel(
     val state = combine(monthState, repo.categories, repo.recurring, rate) { data, cats, rec, rate ->
         data.copy(categories = cats, recurring = rec, rate = rate, loaded = true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
+
+    /** Historias del mes que acaba de terminar, mientras toque ofrecerlas en Inicio. */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val storyReady = combine(today, settings.state.map { it.storySeen }) { day, seen -> MonthStory.due(day, seen) }
+        .distinctUntilChanged()
+        .flatMapLatest { m -> if (m == null) flowOf(null) else storyOf(m) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    private fun storyOf(m: YearMonth) = m.minusMonths(1).let { earlier ->
+        combine(repo.movements(m), repo.savings(m), repo.spending(earlier, earlier)) { movements, savings, before ->
+            MonthStory.of(
+                m, movements.map { StoryEntry(it.date, it.amountCents, it.categoryId, it.isIncome) },
+                before = before.sumOf { it.cents },
+                saved = savings.sumOf { if (it.isWithdrawal) -it.amountCents else it.amountCents },
+            )
+        }
+    }
+
+    /** Historias abiertas a pantalla completa; null si están cerradas. */
+    val story = MutableStateFlow<MonthStory?>(null)
+
+    fun openStory() { story.value = storyReady.value }
+
+    /** Al cerrarlas ya se vieron, así que la tarjeta se quita de Inicio. */
+    fun closeStory() {
+        story.value?.let { seen -> settings.update { it.copy(storySeen = seen.month.toString()) } }
+        story.value = null
+    }
+
+    fun dismissStory() { storyReady.value?.let { ready -> settings.update { it.copy(storySeen = ready.month.toString()) } } }
 
     /** Todo lo anotado, del más reciente al más antiguo. Solo se prepara mientras se busca; null hasta que esté listo. */
     val searchItems = combine(repo.everyMovement, repo.everyExchange, repo.categories) { movements, exchanges, categories ->

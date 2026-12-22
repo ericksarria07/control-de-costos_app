@@ -1,5 +1,7 @@
 package com.ericksv.gastos
 
+import com.ericksv.gastos.domain.StoryEntry
+import com.ericksv.gastos.domain.MonthStory
 import com.ericksv.gastos.domain.Liquid
 import com.ericksv.gastos.domain.CategoryIcons
 import com.ericksv.gastos.domain.Welcome
@@ -316,5 +318,41 @@ class DomainTest {
         assertTrue(water.calm)
         assertEquals(0.3f, water.surface(0), 0f)
         assertEquals(0.3f, water.surface(Liquid.COLUMNS - 1), 0f)
+    }
+
+    @Test fun `la historia del mes cuenta lo que paso`() {
+        fun out(day: Int, cents: Long, category: Long) = StoryEntry("2026-12-%02d".format(day), cents, category, false)
+        val story = MonthStory.of(
+            YearMonth.of(2026, 12),
+            listOf(StoryEntry("2026-12-01", 100_000, 9, true), out(1, 10_000, 1), out(15, 20_000, 2), out(15, 15_000, 1), out(31, 5_000, 2)),
+            before = 40_000, saved = 7_000,
+        )!!
+        assertEquals(listOf(50_000L, 100_000L, 50_000L), listOf(story.spent, story.income, story.left))
+        // Empatan a 25 000: gana siempre la misma.
+        assertEquals(1L to 50, story.starCategory to story.starPercent)
+        assertEquals(LocalDate.of(2026, 12, 15) to 35_000L, story.dearestDay to story.dearestCents)
+        assertEquals(5 to 3, story.entries to story.daysNoted)
+        assertEquals(25, story.changePercent)
+        assertEquals(50, story.leftPercent)
+        assertEquals(31, story.byDay.size)
+        assertEquals(35_000L, story.byDay[14])
+    }
+
+    @Test fun `la historia no inventa comparaciones y no sale sin gastos`() {
+        val month = YearMonth.of(2026, 12)
+        val income = StoryEntry("2026-12-01", 100, 9, true)
+        assertNull(MonthStory.of(month, emptyList(), 0, 0))
+        assertNull(MonthStory.of(month, listOf(income), 500, 0))
+        val over = MonthStory.of(month, listOf(income, StoryEntry("2026-12-02", 300, 1, false)), 0, 0)!!
+        assertNull(over.changePercent)
+        assertNull(over.leftPercent)
+        assertEquals(-200L, over.left)
+    }
+
+    @Test fun `la tarjeta de la historia sale los primeros siete dias`() {
+        assertEquals(YearMonth.of(2026, 12), MonthStory.due(LocalDate.of(2027, 1, 1), ""))
+        assertEquals(YearMonth.of(2026, 12), MonthStory.due(LocalDate.of(2027, 1, 7), "2026-11"))
+        assertNull(MonthStory.due(LocalDate.of(2027, 1, 8), ""))
+        assertNull(MonthStory.due(LocalDate.of(2027, 1, 3), "2026-12"))
     }
 }

@@ -51,7 +51,7 @@ import kotlin.math.abs
 
 /** Une la simulación con la pantalla: [frame] cambia en cada cuadro y solo lo leen los dibujos. */
 @Stable
-private class Water(level: Float) {
+internal class Water(level: Float) {
     val liquid = Liquid(level)
     var frame by mutableIntStateOf(0)
         private set
@@ -165,7 +165,7 @@ private fun Words(label: String, amount: String, labelColor: Color, amountColor:
 
 /** Inclinación del teléfono, solo mientras Inicio está a la vista. No necesita permiso y no se guarda. */
 @Composable
-private fun LeanEffect(onLean: (Float) -> Unit) {
+internal fun LeanEffect(onLean: (Float) -> Unit) {
     val context = LocalContext.current
     val view = LocalView.current
     LifecycleResumeEffect(Unit) {
