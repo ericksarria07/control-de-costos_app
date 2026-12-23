@@ -126,7 +126,7 @@ fun ExchangeScreen(id: Long, vm: AppViewModel, onClose: () -> Unit, typeToggle: 
         Button(
             onClick = {
                 tried = true
-                if (usd != null && cordobas != null && rate != null) {
+                if (usd != null && cordobas != null && rate != null && dateAllowed(date)) {
                     saving = true
                     vm.saveExchange(
                         CurrencyExchange(original?.id ?: 0, date, usd, cordobas, toCordobas, note.trim()),

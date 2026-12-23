@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.ericksv.gastos.data.MonthNet
 import com.ericksv.gastos.data.Saving
+import com.ericksv.gastos.domain.EntryDate
 import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
 import com.ericksv.gastos.domain.MonthValue
@@ -230,7 +231,9 @@ private fun SavingDialog(
     state: UiState, item: Saving?, withdrawal: Boolean, vm: AppViewModel, onDismiss: () -> Unit,
 ) {
     val date = rememberSaveable {
-        item?.date ?: LocalDate.now().let { if (YearMonth.from(it) == state.month) it else state.month.atEndOfMonth() }.toString()
+        val today = LocalDate.now()
+        // Uno antiguo pudo quedar con fecha futura: al editarlo se corrige.
+        (item?.let { minOf(LocalDate.parse(it.date), today) } ?: EntryDate.inMonth(state.month, today)).toString()
     }
     var usd by rememberSaveable { mutableStateOf(
             // Al retirar se empieza por la moneda en la que hay dinero.

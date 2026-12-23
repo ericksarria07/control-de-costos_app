@@ -102,7 +102,7 @@ fun WelcomeScreen(vm: AppViewModel) {
     pending?.let {
         ConfirmDialog(
             "¿Recuperar esta copia?",
-            "Contiene ${count(it.movements.size, "movimiento", "movimientos")} y ${count(it.recurring.size, "gasto fijo", "gastos fijos")}. " +
+            "Contiene ${count(it.movements.size, "movimiento", "movimientos")} y ${count(it.recurring.size, "movimiento fijo", "movimientos fijos")}. " +
                 "Reemplazará lo que hay ahora en este teléfono.",
             "Recuperar", vm::cancelRestore,
         ) { vm.restore(it) }

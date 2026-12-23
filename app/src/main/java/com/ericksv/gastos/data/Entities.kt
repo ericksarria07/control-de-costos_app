@@ -51,7 +51,7 @@ data class Movement(
     val rate: Long? = null,
 )
 
-/** Pago mensual. [lastMonth] (AAAA-MM) evita volver a crear uno que la persona borró. [amountCents] está en su propia moneda. */
+/** Ingreso o gasto que se repite cada mes; cuál de los dos es lo dice su categoría. [lastMonth] (AAAA-MM) evita volver a crear uno que la persona borró. [amountCents] está en su propia moneda. */
 @Serializable
 @Entity(
     tableName = "recurring",

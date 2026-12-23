@@ -355,8 +355,8 @@ class AppViewModel(
         launchSafely { repo.officialRate(now) }
         launchSafely {
             val created = repo.generateRecurring()
-            if (created == 1) say("Se anotó 1 gasto fijo")
-            if (created > 1) say("Se anotaron $created gastos fijos")
+            if (created == 1) say("Se anotó 1 movimiento fijo")
+            if (created > 1) say("Se anotaron $created movimientos fijos")
         }
     }
 

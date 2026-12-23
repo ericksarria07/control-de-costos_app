@@ -32,6 +32,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -53,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import com.ericksv.gastos.R
 import com.ericksv.gastos.data.Category
 import com.ericksv.gastos.data.Movement
+import com.ericksv.gastos.domain.EntryDate
 import com.ericksv.gastos.domain.Exchange
 import com.ericksv.gastos.domain.Money
 import java.time.Instant
@@ -204,7 +206,7 @@ fun MovementScreen(
         Button(
             onClick = {
                 tried = true
-                if (cordobas != null && categoryId != 0L) {
+                if (cordobas != null && categoryId != 0L && dateAllowed(date)) {
                     saving = true
                     val base = original ?: Movement(amountCents = 0, isIncome = false, categoryId = 0, date = date)
                     vm.saveMovement(
@@ -256,6 +258,17 @@ fun CategoryChips(categories: List<Category>, selected: Long, missing: Boolean, 
     }
 }
 
+fun dateAllowed(date: String) = EntryDate.isAllowed(LocalDate.parse(date), LocalDate.now())
+
+private fun utcDate(millis: Long) = Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate()
+
+/** Solo deja elegir hoy o un día que ya pasó. */
+@OptIn(ExperimentalMaterial3Api::class)
+private object UntilToday : SelectableDates {
+    override fun isSelectableDate(utcTimeMillis: Long) = EntryDate.isAllowed(utcDate(utcTimeMillis), LocalDate.now())
+    override fun isSelectableYear(year: Int) = year <= LocalDate.now().year
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DateField(date: String, onChange: (String) -> Unit) {
@@ -264,9 +277,17 @@ fun DateField(date: String, onChange: (String) -> Unit) {
         Icon(Icons.Default.DateRange, null, Modifier.padding(end = 8.dp))
         Text(LocalDate.parse(date).let { if (it == LocalDate.now()) "Hoy, ${it.fullLabel()}" else it.fullLabel() })
     }
+    // Solo puede pasar con algo anotado antes de esta regla.
+    if (!dateAllowed(date)) {
+        Text(
+            "Esa fecha aún no llega. Elige hoy o un día anterior.", style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.error,
+        )
+    }
     if (pickDate) {
         val picker = rememberDatePickerState(
             LocalDate.parse(date).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            yearRange = 2000..maxOf(LocalDate.now().year, LocalDate.parse(date).year), selectableDates = UntilToday,
         )
         val colors = DatePickerDefaults.colors(
             containerColor = MaterialTheme.colorScheme.background,
@@ -281,11 +302,9 @@ fun DateField(date: String, onChange: (String) -> Unit) {
             onDismissRequest = { pickDate = false },
             confirmButton = {
                 DialogButton("Aceptar", {
-                    picker.selectedDateMillis?.let {
-                        onChange(Instant.ofEpochMilli(it).atZone(ZoneOffset.UTC).toLocalDate().toString())
-                    }
+                    picker.selectedDateMillis?.let { onChange(utcDate(it).toString()) }
                     pickDate = false
-                })
+                }, enabled = picker.selectedDateMillis?.let(UntilToday::isSelectableDate) == true)
             },
             dismissButton = { DialogTextButton("Cancelar", { pickDate = false }) },
             shape = RoundedCornerShape(28.dp), tonalElevation = 0.dp, colors = colors,

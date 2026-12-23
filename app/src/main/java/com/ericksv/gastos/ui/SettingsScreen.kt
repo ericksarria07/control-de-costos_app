@@ -146,7 +146,7 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimit
     pending?.let {
         ConfirmDialog(
             "¿Restaurar esta copia?",
-            "Contiene ${count(it.movements.size, "movimiento", "movimientos")} y ${count(it.recurring.size, "gasto fijo", "gastos fijos")}. " +
+            "Contiene ${count(it.movements.size, "movimiento", "movimientos")} y ${count(it.recurring.size, "movimiento fijo", "movimientos fijos")}. " +
                 "Reemplazará todo lo que hay ahora en la app.",
             "Reemplazar todo", vm::cancelRestore,
         ) { vm.restore(it) }

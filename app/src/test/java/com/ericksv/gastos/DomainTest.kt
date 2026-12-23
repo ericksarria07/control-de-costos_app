@@ -3,6 +3,7 @@ package com.ericksv.gastos
 import com.ericksv.gastos.domain.StoryEntry
 import com.ericksv.gastos.data.NotedDay
 import com.ericksv.gastos.domain.DayHeat
+import com.ericksv.gastos.domain.EntryDate
 import com.ericksv.gastos.domain.MonthStory
 import com.ericksv.gastos.domain.Streak
 import com.ericksv.gastos.domain.Liquid
@@ -34,6 +35,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
+import com.ericksv.gastos.data.Recurring
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -395,5 +397,24 @@ class DomainTest {
         assertEquals(with, BackupFormat.decode(BackupFormat.encode(with)))
         assertNull(BackupFormat.decode(BackupFormat.encode(good.copy(version = 6))).notedDays)
         assertThrows(InvalidBackupException::class.java) { BackupFormat.decode(BackupFormat.encode(good.copy(notedDays = listOf(NotedDay("ayer"))))) }
+    }
+
+    @Test fun `lo que se anota nunca queda con fecha futura`() {
+        val today = LocalDate.of(2026, 12, 22)
+        assertTrue(EntryDate.isAllowed(today, today))
+        assertTrue(EntryDate.isAllowed(today.minusYears(1), today))
+        assertFalse(EntryDate.isAllowed(today.plusDays(1), today))
+        assertEquals(today, EntryDate.inMonth(YearMonth.of(2026, 12), today))
+        assertEquals(today, EntryDate.inMonth(YearMonth.of(2027, 2), today))
+        assertEquals(LocalDate.of(2026, 11, 30), EntryDate.inMonth(YearMonth.of(2026, 11), today))
+    }
+
+    @Test fun `la copia admite ingresos fijos pero no categorias que no existen`() {
+        val salary = Recurring(1, "Sueldo", 2_500_000, 2, 15, "2026-12")
+        val with = good.copy(recurring = listOf(salary))
+        assertEquals(with, BackupFormat.decode(BackupFormat.encode(with)))
+        assertThrows(InvalidBackupException::class.java) {
+            BackupFormat.decode(BackupFormat.encode(good.copy(recurring = listOf(salary.copy(categoryId = 99)))))
+        }
     }
 }
