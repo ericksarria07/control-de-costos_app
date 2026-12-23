@@ -2,11 +2,10 @@ package com.ericksv.gastos
 
 import android.app.Application
 import androidx.glance.appwidget.updateAll
-import androidx.work.ExistingWorkPolicy
 import com.ericksv.gastos.data.AccountCopies
 import com.ericksv.gastos.data.AppSettings
 import com.ericksv.gastos.data.Notices
-import com.ericksv.gastos.data.ReminderWorker
+import com.ericksv.gastos.data.ReminderAlarm
 import com.ericksv.gastos.domain.BudgetNotices
 import com.ericksv.gastos.widget.SummaryWidget
 import com.ericksv.gastos.data.BancoCentral
@@ -23,7 +22,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.withIndex
 import kotlinx.coroutines.launch
 import java.time.YearMonth
 
@@ -46,11 +44,11 @@ class GastosApp : Application() {
         scope.launch {
             combine(active, repository.changes) { session, _ -> session }.collect { if (it != null) CopyWorker.schedule(this@GastosApp) }
         }
-        // Al abrir la app solo se programa si faltaba; al cambiar un ajuste, se programa de nuevo.
+        // La alarma de los avisos se pone al abrir la app y cada vez que cambia uno de sus ajustes.
         scope.launch {
-            settings.state.distinctUntilChangedBy { Triple(it.reminder, it.fixedNotice, it.reminderTime) }.withIndex().collect { (i, it) ->
-                ReminderWorker.schedule(this@GastosApp, it, if (i == 0) ExistingWorkPolicy.KEEP else ExistingWorkPolicy.REPLACE)
-            }
+            ReminderAlarm.removeOldWork(this@GastosApp)
+            settings.state.distinctUntilChangedBy { Triple(it.reminder, it.fixedNotice, it.reminderTime) }
+                .collect { ReminderAlarm.schedule(this@GastosApp, it) }
         }
         // Los límites se revisan con cada cambio en los datos, también cuando un gasto fijo se anota solo.
         scope.launch {
