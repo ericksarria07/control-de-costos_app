@@ -17,7 +17,7 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /** Aviso que se muestra al guardar un gasto que cruza el 80 % o el 100 % del presupuesto. */
-data class BudgetAlert(val category: String, val level: BudgetLevel, val spentCents: Long, val limitCents: Long)
+data class BudgetAlert(val categoryId: Long, val category: String, val level: BudgetLevel, val spentCents: Long, val limitCents: Long)
 
 /** Guardar, editar o borrar dejaría el ahorro en negativo. */
 class NotEnoughSavingsException : Exception("No alcanza: los retiros serían más que lo ahorrado en esa moneda.")
@@ -149,7 +149,16 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
         val limit = category.budgetCents ?: return@withTransaction null
         val after = spent(item.categoryId, month)
         val level = Budgets.level(after, limit)
-        if (after > before && level != BudgetLevel.OK) BudgetAlert(category.name, level, after, limit) else null
+        if (after > before && level != BudgetLevel.OK) BudgetAlert(category.id, category.name, level, after, limit) else null
+    }
+
+    /** Categorías que ya pasaron el 80 % de su límite en [month]. */
+    suspend fun budgetAlerts(month: YearMonth): List<BudgetAlert> = db.withTransaction {
+        dao.allCategories().filter { !it.archived && !it.isIncome }.mapNotNull { category ->
+            val limit = category.budgetCents ?: return@mapNotNull null
+            val spent = spent(category.id, month)
+            Budgets.level(spent, limit).takeIf { it != BudgetLevel.OK }?.let { BudgetAlert(category.id, category.name, it, spent, limit) }
+        }
     }
 
     private suspend fun spent(categoryId: Long, month: YearMonth) =
@@ -200,6 +209,15 @@ class Repository(private val db: GastosDatabase, private val rates: RateSource) 
             .flatMap { pending(it, today) }.distinctBy { YearMonth.from(it) }
             .forEach { officialRate(it) }
         return cordobas + generate(today, inUsd = true)
+    }
+
+    /** Gastos fijos activos que tocan ese día. */
+    suspend fun expensesDue(date: LocalDate): List<Recurring> {
+        val expenses = dao.allCategories().filter { !it.isIncome }.map { it.id }.toSet()
+        return dao.allRecurring().filter {
+            it.active && it.categoryId in expenses &&
+                Recurrence.isDue(it.day, YearMonth.parse(it.firstMonth), it.lastMonth?.let(YearMonth::parse), date)
+        }
     }
 
     private fun pending(item: Recurring, today: LocalDate) = Recurrence.pending(

@@ -1,80 +1,53 @@
 package com.ericksv.gastos.data
 
-import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
-import android.os.Build
-import androidx.core.app.NotificationCompat
-import androidx.core.app.NotificationManagerCompat
-import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
+import androidx.work.workDataOf
 import com.ericksv.gastos.GastosApp
 import com.ericksv.gastos.MainActivity
-import com.ericksv.gastos.R
 import com.ericksv.gastos.domain.Reminder
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** Recordatorio diario: avisa solo si ese día no se anotó nada, y deja programado el del día siguiente. */
+/** Avisos de cada día, a la hora elegida: si no se anotó nada y qué gasto fijo toca mañana. Deja programado el siguiente. */
 class ReminderWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as GastosApp
         val preferences = app.settings.state.value
-        if (preferences.reminder && !app.repository.isNoted(LocalDate.now())) notify(applicationContext)
-        schedule(applicationContext, preferences)
+        val today = LocalDate.now()
+        // Android puede retrasarlo hasta pasada la medianoche; entonces preguntar por "hoy" ya no viene al caso.
+        val planned = inputData.getString(DAY)?.let(LocalDate::parse) ?: today
+        val notices = Notices(applicationContext)
+        if (preferences.reminder && planned == today && !app.repository.isNoted(today)) notices.reminder()
+        val due = planned.plusDays(1)
+        if (preferences.fixedNotice && due >= today) notices.fixed(app.repository.expensesDue(due), due == today, preferences.lock)
+        // Va detrás de este mismo trabajo: reemplazarlo lo cancelaría a medias.
+        schedule(applicationContext, preferences, ExistingWorkPolicy.APPEND_OR_REPLACE)
         return Result.success()
     }
 
     companion object {
         private const val NAME = "recordatorio-diario"
-        private const val CHANNEL = "recordatorio"
-        private const val ID = 1
+        private const val DAY = "dia"
 
-        fun schedule(context: Context, preferences: Preferences) {
+        /**
+         * Al abrir la app hay que usar KEEP: Android también la abre para ejecutar este trabajo, y reemplazarlo ahí
+         * lo cancelaría justo antes de avisar. REPLACE es solo para cuando la persona cambia sus ajustes.
+         */
+        fun schedule(context: Context, preferences: Preferences, policy: ExistingWorkPolicy) {
             val work = WorkManager.getInstance(context)
-            if (!preferences.reminder) return run { work.cancelUniqueWork(NAME) }
+            if (!preferences.reminder && !preferences.fixedNotice) return run { work.cancelUniqueWork(NAME) }
             val now = LocalDateTime.now()
-            val wait = Duration.between(now, Reminder.nextRun(now, preferences.reminderTime))
-            val request = OneTimeWorkRequestBuilder<ReminderWorker>().setInitialDelay(wait).build()
-            work.enqueueUniqueWork(NAME, ExistingWorkPolicy.REPLACE, request)
-        }
-
-        fun canNotify(context: Context): Boolean =
-            NotificationManagerCompat.from(context).areNotificationsEnabled() &&
-                (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
-
-        private fun notify(context: Context) {
-            if (!canNotify(context)) return
-            val manager = context.getSystemService(NotificationManager::class.java)
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL, "Recordatorio diario", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = "Te recuerda anotar tus gastos si ese día no anotaste nada."
-                },
-            )
-            val open = PendingIntent.getActivity(
-                context, 0, MainActivity.openAdd(context), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            )
-            val notification = NotificationCompat.Builder(context, CHANNEL)
-                .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("¿Anotaste tus gastos de hoy?")
-                .setContentText("Toca para anotar lo que gastaste.")
-                .setContentIntent(open)
-                .setAutoCancel(true)
-                .build()
-            try {
-                NotificationManagerCompat.from(context).notify(ID, notification)
-            } catch (_: SecurityException) {
-            }
+            val next = Reminder.nextRun(now, preferences.reminderTime)
+            val request = OneTimeWorkRequestBuilder<ReminderWorker>().setInitialDelay(Duration.between(now, next))
+                .setInputData(workDataOf(DAY to next.toLocalDate().toString())).build()
+            work.enqueueUniqueWork(NAME, policy, request)
         }
     }
 }

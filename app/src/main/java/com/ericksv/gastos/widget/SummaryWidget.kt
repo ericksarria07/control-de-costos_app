@@ -81,7 +81,7 @@ class SummaryWidget : GlanceAppWidget() {
             }
             // No muestra dinero, así que también sale con el bloqueo activado.
             if (state.streak.days > 0) {
-                Text(state.streak.label(), style = TextStyle(color = blue, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                Text(if (state.streak.days == 1) "1 día de racha" else state.streak.label(), style = TextStyle(color = blue, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
             }
             Spacer(GlanceModifier.height(10.dp))
             Row(GlanceModifier.fillMaxWidth()) {
