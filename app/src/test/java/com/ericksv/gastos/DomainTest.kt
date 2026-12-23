@@ -3,6 +3,7 @@ package com.ericksv.gastos
 import com.ericksv.gastos.domain.StoryEntry
 import com.ericksv.gastos.data.NotedDay
 import com.ericksv.gastos.domain.DayHeat
+import com.ericksv.gastos.domain.BudgetNotices
 import com.ericksv.gastos.domain.EntryDate
 import com.ericksv.gastos.domain.MonthStory
 import com.ericksv.gastos.domain.Streak
@@ -416,5 +417,31 @@ class DomainTest {
         assertThrows(InvalidBackupException::class.java) {
             BackupFormat.decode(BackupFormat.encode(good.copy(recurring = listOf(salary.copy(categoryId = 99)))))
         }
+    }
+
+    @Test fun `el gasto fijo avisa solo el dia que toca y si aun no se anoto`() {
+        val december = YearMonth.of(2026, 12)
+        fun due(day: Int, date: String, first: YearMonth = december, last: YearMonth? = null) = Recurrence.isDue(day, first, last, LocalDate.parse(date))
+        assertTrue(due(28, "2026-12-28"))
+        assertFalse(due(28, "2026-12-27"))
+        assertTrue(due(31, "2027-02-28"))
+        assertFalse(due(28, "2026-11-28"))
+        assertFalse(due(28, "2026-12-28", last = december))
+        assertTrue(due(1, "2027-01-01", last = december))
+    }
+
+    @Test fun `cada nivel de un limite avisa una vez al mes`() {
+        val near = mapOf(1L to BudgetLevel.NEAR)
+        val over = mapOf(1L to BudgetLevel.OVER, 2L to BudgetLevel.OVER)
+        assertEquals(setOf(1L), BudgetNotices.fresh(emptySet(), "2026-12", near))
+        val first = BudgetNotices.remember(emptySet(), "2026-12", near)
+        assertTrue(BudgetNotices.fresh(first, "2026-12", near).isEmpty())
+        assertEquals(setOf(1L, 2L), BudgetNotices.fresh(first, "2026-12", over))
+        val second = BudgetNotices.remember(first, "2026-12", over)
+        // Borrar un gasto y volver a pasar no avisa otra vez, ni al bajar del límite.
+        assertTrue(BudgetNotices.fresh(BudgetNotices.remember(second, "2026-12", emptyMap()), "2026-12", over).isEmpty())
+        assertTrue(BudgetNotices.fresh(second, "2026-12", mapOf(2L to BudgetLevel.NEAR)).isEmpty())
+        assertEquals(setOf(1L), BudgetNotices.fresh(second, "2027-01", near))
+        assertEquals(1, BudgetNotices.remember(second, "2027-01", near).size)
     }
 }

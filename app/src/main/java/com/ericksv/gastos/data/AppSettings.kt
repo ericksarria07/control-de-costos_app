@@ -17,6 +17,12 @@ data class Preferences(
     val storySeen: String = "",
     /** Último día en que se celebró una meta de la racha (AAAA-MM-DD). */
     val streakParty: String = "",
+    /** Avisar un día antes de cada gasto fijo, a la misma hora del recordatorio. */
+    val fixedNotice: Boolean = false,
+    /** Avisar al acercarse a un límite y al llegar a él. */
+    val budgetNotice: Boolean = false,
+    /** Avisos de límites ya dados (ver BudgetNotices). */
+    val budgetSeen: Set<String> = emptySet(),
 )
 
 class AppSettings(context: Context) {
@@ -29,6 +35,9 @@ class AppSettings(context: Context) {
             skippedSignIn = prefs.getBoolean(SKIPPED, false),
             storySeen = prefs.getString(STORY, null).orEmpty(),
             streakParty = prefs.getString(PARTY, null).orEmpty(),
+            fixedNotice = prefs.getBoolean(FIXED, false),
+            budgetNotice = prefs.getBoolean(BUDGET, false),
+            budgetSeen = prefs.getStringSet(BUDGET_SEEN, null).orEmpty().toSet(),
         ),
     )
     val state = _state.asStateFlow()
@@ -44,6 +53,9 @@ class AppSettings(context: Context) {
             putBoolean(SKIPPED, next.skippedSignIn)
             putString(STORY, next.storySeen)
             putString(PARTY, next.streakParty)
+            putBoolean(FIXED, next.fixedNotice)
+            putBoolean(BUDGET, next.budgetNotice)
+            putStringSet(BUDGET_SEEN, next.budgetSeen)
         }
         _state.value = next
     }
@@ -56,5 +68,8 @@ class AppSettings(context: Context) {
         const val SKIPPED = "sin_cuenta"
         const val STORY = "historia_vista"
         const val PARTY = "racha_celebrada"
+        const val FIXED = "aviso_fijos"
+        const val BUDGET = "aviso_limites"
+        const val BUDGET_SEEN = "limites_avisados"
     }
 }

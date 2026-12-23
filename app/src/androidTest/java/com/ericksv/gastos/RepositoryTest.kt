@@ -235,4 +235,19 @@ class RepositoryTest {
         assertTrue(repo.movements(december).first().isEmpty())
         assertFalse(fails { repo.saveMovement(Movement(amountCents = 100, isIncome = false, categoryId = c, date = "2026-12-19"), today) })
     }
+
+    @Test fun avisosDeGastosFijosYLimites() = runBlocking {
+        val food = expenseCategory().copy(budgetCents = 1000)
+        repo.saveCategory(food)
+        val salary = repo.categories.first().first { it.name == "Sueldo" }.id
+        repo.saveRecurring(Recurring(name = "Internet", amountCents = 900, categoryId = food.id, day = 20, firstMonth = "2026-12"), today)
+        repo.saveRecurring(Recurring(name = "Pago", amountCents = 900, categoryId = salary, day = 20, firstMonth = "2026-12"), today)
+        val tomorrow = today.plusDays(1)
+        assertEquals(listOf("Internet"), repo.expensesDue(tomorrow).map { it.name })
+        assertTrue(repo.expensesDue(today).isEmpty())
+        assertTrue(repo.budgetAlerts(december).isEmpty())
+        repo.generateRecurring(tomorrow)
+        assertTrue(repo.expensesDue(tomorrow).isEmpty())
+        assertEquals(listOf(BudgetLevel.NEAR), repo.budgetAlerts(december).map { it.level })
+    }
 }

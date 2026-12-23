@@ -34,40 +34,56 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ericksv.gastos.data.ReminderWorker
+import com.ericksv.gastos.data.Notices
+import com.ericksv.gastos.data.Preferences
 import com.ericksv.gastos.domain.Reminder
 import java.time.LocalTime
 
-/** Recordatorio diario y bloqueo con huella. Todo empieza apagado. */
+/** Los tres avisos, cada uno con su interruptor. */
+private enum class Notice(val turn: (Preferences, Boolean) -> Preferences) {
+    REMINDER({ p, on -> p.copy(reminder = on) }),
+    FIXED({ p, on -> p.copy(fixedNotice = on) }),
+    BUDGET({ p, on -> p.copy(budgetNotice = on) }),
+}
+
+/** Avisos y bloqueo con huella. Todo empieza apagado. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ReminderSection(vm: AppViewModel) {
     val context = LocalContext.current
     val preferences by vm.preferences.collectAsStateWithLifecycle()
     val lock = LocalLockControl.current
-    var allowed by rememberSaveable { mutableStateOf(ReminderWorker.canNotify(context)) }
+    var allowed by rememberSaveable { mutableStateOf(Notices.allowed(context)) }
     // Se revisa al volver, por si la persona cambió el permiso en los ajustes del teléfono.
-    LifecycleResumeEffect(Unit) { allowed = ReminderWorker.canNotify(context); onPauseOrDispose {} }
+    LifecycleResumeEffect(Unit) { allowed = Notices.allowed(context); onPauseOrDispose {} }
     var refused by rememberSaveable { mutableStateOf(false) }
+    // El interruptor que se tocó, para encenderlo si Android da el permiso.
+    var asked by rememberSaveable { mutableStateOf(Notice.REMINDER) }
     val ask = rememberLauncherForActivityResult(RequestPermission()) { granted ->
         allowed = granted
         refused = !granted
-        if (granted) vm.setPreferences { it.copy(reminder = true) }
+        if (granted) vm.setPreferences { asked.turn(it, true) }
+    }
+    fun turn(notice: Notice, on: Boolean) = when {
+        !on || allowed -> vm.setPreferences { notice.turn(it, on) }
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> {
+            asked = notice
+            ask.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        else -> openNotificationSettings(context)
     }
     var picking by rememberSaveable { mutableStateOf(false) }
 
     Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        SwitchRow("Recordatorio diario", preferences.reminder) { on ->
-            when {
-                !on -> vm.setPreferences { it.copy(reminder = false) }
-                allowed -> vm.setPreferences { it.copy(reminder = true) }
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-                else -> openNotificationSettings(context)
-            }
-        }
-        Gray("Te avisa a las ${Reminder.label(preferences.reminderTime)} si ese día no anotaste nada.")
-        if (preferences.reminder) TextButton({ picking = true }) { Text("Cambiar la hora") }
-        if (!allowed && (preferences.reminder || refused)) {
+        val time = Reminder.label(preferences.reminderTime)
+        SwitchRow("Recordatorio diario", preferences.reminder) { turn(Notice.REMINDER, it) }
+        Gray("Te avisa a las $time si ese día no anotaste nada.")
+        SwitchRow("Antes de cada gasto fijo", preferences.fixedNotice) { turn(Notice.FIXED, it) }
+        Gray("Te avisa a las $time del día anterior.")
+        if (preferences.reminder || preferences.fixedNotice) TextButton({ picking = true }) { Text("Cambiar la hora") }
+        SwitchRow("Al acercarte a un límite", preferences.budgetNotice) { turn(Notice.BUDGET, it) }
+        Gray("Te avisa cuando una categoría llega al 80 % de su límite, y otra vez al 100 %.")
+        if (!allowed && (preferences.reminder || preferences.fixedNotice || preferences.budgetNotice || refused)) {
             Text(
                 "Android no permite que la app muestre avisos. Actívalos en los ajustes del teléfono.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
@@ -86,7 +102,7 @@ fun ReminderSection(vm: AppViewModel) {
                 when (availability) {
                     LockControl.Availability.READY ->
                         "Pide tu huella, tu rostro o el bloqueo de pantalla al abrir la app y al volver después de " +
-                            "2 minutos. El widget deja de mostrar montos."
+                            "2 minutos. El widget y los avisos dejan de mostrar montos."
                     LockControl.Availability.OLD_ANDROID -> "Necesita Android 9 o posterior."
                     else -> "Primero configura un bloqueo de pantalla en el teléfono: huella, PIN o patrón."
                 },
@@ -98,7 +114,7 @@ fun ReminderSection(vm: AppViewModel) {
         val time = rememberTimePickerState(preferences.reminderTime.hour, preferences.reminderTime.minute, is24Hour = false)
         AppDialog(
             onDismissRequest = { picking = false },
-            title = { Text("Hora del recordatorio") },
+            title = { Text("Hora de los avisos") },
             text = {
                 TimePicker(
                     time,
