@@ -1,10 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Para consultar la tasa del Banco Central y, si la persona inicia sesión, guardar copias en su Google Drive. -->
     <uses-permission android:name="android.permission.INTERNET" />
-    <!-- Solo para el recordatorio diario, si la persona lo activa. -->
+    <!-- Solo para los avisos, si la persona los activa. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Para que los avisos salgan a la hora elegida. Google Play los limita a alarmas y calendarios; esta app se instala por archivo. -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" tools:ignore="ExactAlarm" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <!-- Android borra las alarmas al reiniciar el teléfono. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
     <application
         android:name=".GastosApp"
@@ -38,6 +44,16 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/compartir" />
         </provider>
+        <receiver
+            android:name=".data.ReminderAlarm"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+            </intent-filter>
+        </receiver>
         <receiver
             android:name=".widget.SummaryWidgetReceiver"
             android:exported="true"
