@@ -22,8 +22,8 @@ android {
         applicationId = "com.ericksv.gastos"
         minSdk = 26
         targetSdk = 37
-        versionCode = 23
-        versionName = "2.0"
+        versionCode = 24
+        versionName = "2.1"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -75,6 +75,7 @@ dependencies {
     implementation(libs.core.ktx)
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
+    implementation(libs.backdrop)
     implementation(libs.play.services.auth)
     implementation(libs.work.runtime)
     implementation(libs.biometric)

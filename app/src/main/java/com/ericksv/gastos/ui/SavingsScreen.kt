@@ -1,20 +1,30 @@
 package com.ericksv.gastos.ui
 
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -22,12 +32,19 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.ericksv.gastos.data.Saving
@@ -38,6 +55,7 @@ import com.ericksv.gastos.domain.MonthValue
 import com.ericksv.gastos.domain.SavingsShare
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.math.abs
 
 @Composable
 fun SavingsScreen(state: UiState, vm: AppViewModel) {
@@ -45,13 +63,14 @@ fun SavingsScreen(state: UiState, vm: AppViewModel) {
     // -1: cerrado, 0: nuevo ahorro, -2: nuevo retiro, otro: id que se edita
     var editing by rememberSaveable { mutableStateOf(-1L) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBarSpace.current)) {
-        item { SavingsTotal(state, vm::showDollars) }
+        item { TotalCard(state, vm::showDollars) }
         item { MonthSwitcher(state.month, vm::moveMonth, Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp)) }
         item {
-            Column(Modifier.padding(horizontal = 20.dp)) {
+            Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                SavingsRing(state)
                 Breakdown(state)
                 Row(Modifier.padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    MainButton({ editing = 0 }, Modifier.weight(1f)) { Text("Guardar", Modifier.padding(vertical = 6.dp)) }
+                    Button({ editing = 0 }, Modifier.weight(1f)) { Text("Guardar", Modifier.padding(vertical = 6.dp)) }
                     SecondaryButton(
                         { editing = -2 }, Modifier.weight(1f),
                         enabled = state.savingsTotal.cordobas > 0 || state.savingsTotal.dollars > 0,
@@ -102,54 +121,90 @@ fun SavingsScreen(state: UiState, vm: AppViewModel) {
 
 /** Todo lo ahorrado, sin importar el mes que se esté viendo. */
 @Composable
-private fun SavingsTotal(state: UiState, onDollars: (Boolean) -> Unit) {
+private fun TotalCard(state: UiState, onDollars: (Boolean) -> Unit) {
     val total = state.savingsTotal
-    Column(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 12.dp)) {
+    val inCordobas = state.savingsInCordobas
+    Column(
+        Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth()
+            .background(appColors.block, MaterialTheme.shapes.medium).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Total ahorrado", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text("Total ahorrado", Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.bodyMedium)
             if (state.rate != null) CurrencyView(state.inDollars, onDollars)
         }
         BigAmount(
             state.savingsShown ?: "${state.money(total.cordobas)} y ${Money.format(total.dollars, true)}",
-            Modifier.fillMaxWidth(), color = appColors.yours,
+            Modifier.fillMaxWidth(), color = Color.White,
         )
-        Detail(
-            when {
-                total.dollars == 0L && total.cordobas == 0L -> "Toca Guardar para anotar tu primer ahorro"
-                total.dollars == 0L -> "Suma de todos los meses, menos tus retiros"
-                state.savingsInCordobas == null -> "Conéctate a internet para sumar los dólares"
-                else -> "${state.money(total.cordobas)} en córdobas y ${Money.format(total.dollars, true)} al cambio oficial"
-            },
-        )
+        val detail = when {
+            total.dollars == 0L && total.cordobas == 0L -> "Toca Guardar para anotar tu primer ahorro"
+            total.dollars == 0L -> "Suma de todos los meses, menos tus retiros"
+            inCordobas == null -> "Conéctate a internet para sumar los dólares"
+            else -> "${state.money(total.cordobas)} en córdobas y ${Money.format(total.dollars, true)} al cambio oficial"
+        }
+        Text(detail, color = Color.White, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
-/** La cuenta del mes, con el color de cada parte en la barra: los ingresos completos son todo el ancho. */
+/** El anillo completo son los ingresos: lo guardado, lo que sobra sin guardar y, en negro, lo gastado. */
 @Composable
-private fun Breakdown(state: UiState) {
+private fun SavingsRing(state: UiState) {
     val share = SavingsShare.of(state.income, state.spent, state.saved)
-    val short = state.balance < 0
-    val kept = state.saved > 0 && !short
-    Column(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-        if (state.income > 0 || state.spent > 0) {
-            val gone = 1f - share.saved - share.free
-            PartsBar(
-                listOf(gone to appColors.spent, share.saved to appColors.yours, share.free to appColors.soft),
-                Modifier.padding(bottom = 12.dp), 16.dp,
+    var shown by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { shown = true }
+    val spec = tween<Float>(900, easing = FastOutSlowInEasing)
+    val saved by animateFloatAsState(if (shown) share.saved else 0f, spec, label = "guardado")
+    val total by animateFloatAsState(if (shown) share.saved + share.free else 0f, spec, label = "sobrante")
+    val track = if (state.income > 0 || state.spent > 0) appColors.spent else appColors.panel
+    val savedColor = appColors.yours
+    val freeColor = appColors.soft
+    Box(Modifier.padding(vertical = 12.dp).widthIn(max = 280.dp).fillMaxWidth().aspectRatio(1f), Alignment.Center) {
+        Canvas(Modifier.fillMaxSize()) {
+            val stroke = 26.dp.toPx()
+            val topLeft = Offset(stroke / 2, stroke / 2)
+            val arc = Size(size.width - stroke, size.height - stroke)
+            fun ring(color: Color, fraction: Float) {
+                if (fraction > 0f) {
+                    drawArc(color, -90f, 360f * fraction, false, topLeft, arc, style = Stroke(stroke, cap = StrokeCap.Round))
+                }
+            }
+            drawArc(track, 0f, 360f, false, topLeft, arc, style = Stroke(stroke))
+            if (total > saved) ring(freeColor, total)
+            ring(savedColor, saved)
+        }
+        Column(Modifier.padding(44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(if (state.balance < 0) "Te faltan" else "Te quedan", style = MaterialTheme.typography.bodyMedium)
+            BigAmount(
+                state.total(abs(state.balance)), style = MaterialTheme.typography.headlineMedium,
+                color = if (state.balance < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+            )
+            val detail = when {
+                state.income == 0L -> "Anota tus ingresos para ver tu ahorro"
+                state.balance < 0 -> "Gastaste más de lo que ingresaste"
+                else -> "${share.percent} % de tus ingresos"
+            }
+            Text(
+                detail, textAlign = TextAlign.Center, style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+    }
+}
+
+/** La cuenta del mes, con el color de cada parte en el anillo. */
+@Composable
+private fun Breakdown(state: UiState) {
+    val short = state.balance < 0
+    val pending = SavingsShare.of(state.income, state.spent, state.saved).pendingCents
+    Column(Modifier.fillMaxWidth()) {
         SumRow("Ingresaste", state.total(state.income))
         SumRow("Gastaste", (if (state.spent > 0) "−" else "") + state.total(state.spent), mark = appColors.spent)
-        if (kept) SumRow("Guardaste", "−" + state.total(state.saved), mark = appColors.yours)
+        if (state.saved > 0 && !short) SumRow("Guardaste", "−" + state.total(state.saved), mark = appColors.yours)
         if (short) SumTotal("Te faltan", state.total(-state.balance), MaterialTheme.colorScheme.error)
-        else SumTotal("Sin guardar", state.total(share.pendingCents), MaterialTheme.colorScheme.onSurface, appColors.soft)
-        val notes = listOfNotNull(
-            if (state.income == 0L) "Anota tus ingresos para ver tu ahorro." else null,
-            if (state.income > 0 && !short) "Te queda el ${share.percent} % de tus ingresos." else null,
-            if (state.saved > state.balance.coerceAtLeast(0)) "Guardaste ${state.total(state.saved)}, más de lo que te sobró este mes." else null,
-            if (state.saved < 0) "Retiraste ${state.total(-state.saved)} de tu ahorro." else null,
-        )
-        if (notes.isNotEmpty()) Box(Modifier.padding(top = 8.dp)) { Detail(notes.joinToString(" ")) }
+        else SumTotal("Sin guardar", state.total(pending), MaterialTheme.colorScheme.onSurface, appColors.soft)
+        if (state.saved > state.balance.coerceAtLeast(0)) Detail("Guardaste ${state.total(state.saved)}, más de lo que te sobró este mes.")
+        if (state.saved < 0) Detail("Retiraste ${state.total(-state.saved)} de tu ahorro.")
     }
 }
 

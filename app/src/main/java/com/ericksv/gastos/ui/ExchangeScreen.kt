@@ -12,6 +12,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -35,7 +36,7 @@ import com.ericksv.gastos.domain.Money
 import java.time.LocalDate
 import kotlin.math.abs
 
-private val directions = listOf(Option("Doy dólares"), Option("Doy córdobas"))
+private val directions = listOf(Option("Doy dólares", symbol = "US$"), Option("Doy córdobas", symbol = "C$"))
 
 /** Cambio entre dólares y córdobas. [typeToggle] permite pasar a gasto o ingreso; null al editar. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -121,7 +122,7 @@ fun ExchangeScreen(id: Long, vm: AppViewModel, onClose: () -> Unit, typeToggle: 
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
         }
-        MainButton(
+        Button(
             onClick = {
                 tried = true
                 if (usd != null && cordobas != null && rate != null && dateAllowed(date)) {

@@ -1,7 +1,7 @@
 package com.ericksv.gastos.domain
 
 /**
- * Reparto de los ingresos del mes para la barra. [saved] y [free] son fracciones de 0 a 1 de lo
+ * Reparto de los ingresos del mes para el anillo. [saved] y [free] son fracciones de 0 a 1 de lo
  * ingresado: lo que ya se guardó y lo que sobra sin guardar. El resto es lo gastado. Si en el mes se
  * retiró más de lo que se guardó, lo guardado cuenta como cero.
  */

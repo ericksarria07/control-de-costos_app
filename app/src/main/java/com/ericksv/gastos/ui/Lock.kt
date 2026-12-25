@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -53,6 +54,6 @@ fun LockScreen(onUnlock: () -> Unit) {
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        MainButton(onUnlock) { Text("Desbloquear", Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
+        Button(onUnlock) { Text("Desbloquear", Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
     }
 }

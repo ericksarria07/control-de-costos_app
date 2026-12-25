@@ -67,7 +67,7 @@ class SummaryWidget : GlanceAppWidget() {
         val amount = ColorProvider(if (short) Color(0xFFC4232F) else Color.Black, if (short) Color(0xFFFF8A8F) else Color.White)
         val open = actionStartActivity(Intent(context, MainActivity::class.java))
         Column(
-            GlanceModifier.fillMaxSize().cornerRadius(16.dp).background(ColorProvider(Color.White, Color.Black))
+            GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ColorProvider(Color.White, Color.Black))
                 .padding(16.dp).clickable(open),
             verticalAlignment = Alignment.Vertical.CenterVertically,
         ) {
@@ -86,12 +86,12 @@ class SummaryWidget : GlanceAppWidget() {
             Spacer(GlanceModifier.height(10.dp))
             Row(GlanceModifier.fillMaxWidth()) {
                 Box(
-                    GlanceModifier.fillMaxWidth().cornerRadius(6.dp).background(ColorProvider(Color(0xFF1447E6), Color(0xFF1447E6)))
+                    GlanceModifier.fillMaxWidth().cornerRadius(20.dp).background(ColorProvider(Color(0xFF1447E6), Color(0xFF1447E6)))
                         .padding(vertical = 10.dp).clickable(actionStartActivity(MainActivity.openAdd(context)))
                         .semantics { contentDescription = "Anotar" },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("Anotar", style = TextStyle(color = ColorProvider(Color.White, Color.White), fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                    Text("+  Anotar", style = TextStyle(color = ColorProvider(Color.White, Color.White), fontSize = 15.sp, fontWeight = FontWeight.Bold))
                 }
             }
         }

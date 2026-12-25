@@ -1,9 +1,13 @@
 package com.ericksv.gastos.ui
 
 import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
@@ -34,7 +38,13 @@ fun iconRes(key: String): Int = when (key) {
     else -> R.drawable.ic_cat_otros
 }
 
-/** Icono de una categoría. Es decorativo: el nombre siempre va al lado. */
+/** Icono de una categoría dentro de un círculo suave. Es decorativo: el nombre siempre va al lado. */
 @Composable
-fun CategoryIcon(key: String, modifier: Modifier = Modifier, size: Dp = 24.dp, tint: Color = appColors.yours) =
-    Icon(painterResource(iconRes(key)), null, modifier.size(size), tint = tint)
+fun CategoryIcon(
+    key: String, modifier: Modifier = Modifier, size: Dp = 40.dp,
+    background: Color = appColors.panel, tint: Color = appColors.yours,
+) {
+    Box(modifier.size(size).background(background, CircleShape), Alignment.Center) {
+        Icon(painterResource(iconRes(key)), null, Modifier.size(size * 0.55f), tint = tint)
+    }
+}

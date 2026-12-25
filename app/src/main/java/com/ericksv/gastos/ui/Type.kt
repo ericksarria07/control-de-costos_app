@@ -1,49 +1,49 @@
+@file:OptIn(ExperimentalTextApi::class)
+
 package com.ericksv.gastos.ui
 
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Typography
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ericksv.gastos.R
 
-private val Barlow = FontFamily(
-    Font(R.font.barlow_regular, FontWeight.Normal), Font(R.font.barlow_medium, FontWeight.Medium),
-    Font(R.font.barlow_semibold, FontWeight.SemiBold),
+private fun archivo(weight: FontWeight, width: Float = 100f) = Font(
+    R.font.archivo, weight,
+    variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight), FontVariation.width(width)),
 )
 
-/** Más estrecha, para cifras y títulos: un monto largo cabe sin reducirse. */
-private val Figures = FontFamily(Font(R.font.barlow_cifras, FontWeight.SemiBold))
+private val Archivo = FontFamily(
+    archivo(FontWeight.Normal), archivo(FontWeight.Medium), archivo(FontWeight.SemiBold), archivo(FontWeight.Bold),
+)
 
-private fun style(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, family: FontFamily = Barlow) = TextStyle(
+/** Algo más ancha, solo para los montos grandes. */
+private val ArchivoWide = FontFamily(archivo(FontWeight.Bold, width = 112f))
+
+private fun style(size: Int, line: Int, weight: FontWeight = FontWeight.Normal, family: FontFamily = Archivo) = TextStyle(
     fontFamily = family, fontWeight = weight, fontSize = size.sp, lineHeight = line.sp, letterSpacing = 0.sp,
     // Cifras del mismo ancho, para que los montos queden alineados.
     fontFeatureSettings = "tnum",
 )
 
-private fun figures(size: Int, line: Int) = style(size, line, FontWeight.SemiBold, Figures)
-
 val GastosTypography = Typography(
-    displayLarge = figures(64, 68),
-    displayMedium = figures(56, 60),
-    displaySmall = figures(46, 50),
-    headlineLarge = figures(38, 42),
-    headlineMedium = figures(32, 36),
-    headlineSmall = figures(28, 32),
-    titleLarge = figures(24, 28),
-    titleMedium = style(18, 24, FontWeight.SemiBold),
-    titleSmall = style(15, 20, FontWeight.SemiBold),
-    bodyLarge = style(18, 24),
-    bodyMedium = style(16, 22),
-    bodySmall = style(15, 20),
-    labelLarge = style(16, 20, FontWeight.SemiBold),
-    labelMedium = style(14, 18, FontWeight.Medium),
-    labelSmall = style(13, 16),
+    displayLarge = style(57, 62, FontWeight.Bold, ArchivoWide),
+    displayMedium = style(52, 56, FontWeight.Bold, ArchivoWide),
+    displaySmall = style(48, 52, FontWeight.Bold, ArchivoWide),
+    headlineLarge = style(36, 40, FontWeight.Bold, ArchivoWide),
+    headlineMedium = style(32, 36, FontWeight.Bold, ArchivoWide),
+    headlineSmall = style(24, 30, FontWeight.SemiBold),
+    titleLarge = style(24, 30, FontWeight.SemiBold),
+    titleMedium = style(17, 22, FontWeight.SemiBold),
+    titleSmall = style(14, 20, FontWeight.SemiBold),
+    bodyLarge = style(16, 22),
+    bodyMedium = style(15, 21),
+    bodySmall = style(13, 18),
+    labelLarge = style(15, 20, FontWeight.SemiBold),
+    labelMedium = style(12, 16, FontWeight.Medium),
+    labelSmall = style(12, 16),
 )
-
-/** Botones, campos y selectores. Las ventanas usan una esquina algo mayor; las barras y tablas, ninguna. */
-val Corner = RoundedCornerShape(6.dp)
-val DialogCorner = RoundedCornerShape(12.dp)
