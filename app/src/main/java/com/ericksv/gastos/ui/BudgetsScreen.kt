@@ -13,13 +13,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -46,7 +44,7 @@ fun BudgetsScreen(state: UiState, onMove: (Long) -> Unit, onSet: (Category, Long
             item { MonthSwitcher(state.month, onMove, Modifier.padding(start = 20.dp, end = 8.dp)) }
             item {
                 Text(
-                    "Toca una categoría para poner su límite mensual. Te avisaré al 80 % y al llegar al 100 %.",
+                    "Toca una categoría para poner su límite. La app te avisa al 80 % y al 100 %.",
                     Modifier.padding(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 12.dp),
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                 )
@@ -57,12 +55,12 @@ fun BudgetsScreen(state: UiState, onMove: (Long) -> Unit, onSet: (Category, Long
                 val limit = item.budgetCents
                 if (limit != null) {
                     Row(row, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        CategoryIcon(state.icons[item.id] ?: "otros", size = 36.dp)
+                        CategoryIcon(state.icons[item.id] ?: "otros")
                         BudgetBar(item.name, state.spentByCategory[item.id] ?: 0, limit, state::money, Modifier.weight(1f))
                     }
                 } else {
                     Row(row, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CategoryIcon(state.icons[item.id] ?: "otros", size = 36.dp)
+                        CategoryIcon(state.icons[item.id] ?: "otros")
                         Text(item.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                         Text("Poner límite", style = MaterialTheme.typography.labelLarge)
                     }

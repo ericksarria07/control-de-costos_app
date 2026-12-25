@@ -27,25 +27,13 @@ class PaletteTest {
         }
     }
 
-    @Test fun `la barra de vidrio se lee con cualquier contenido detras`() {
-        for ((scheme, colors) in listOf(Palette.light to Palette.lightColors, Palette.dark to Palette.darkColors)) {
-            val behind = listOf(Color.Black, Color.White, scheme.error, colors.yours, colors.soft, colors.spent, colors.block)
-            for (content in behind) {
-                val glass = colors.glass.compositeOver(content)
-                assertTrue("iconos sobre $content", contrast(scheme.onSurface, glass) >= 4.5f)
-                assertTrue("activa sobre $content", contrast(colors.onCapsule, colors.capsule.compositeOver(glass)) >= 4.5f)
-            }
-        }
-    }
-
-    @Test fun `los selectores se leen en pantallas y ventanas`() {
+    @Test fun `los selectores y la barra se leen bien`() {
         for ((scheme, colors) in listOf(Palette.light to Palette.lightColors, Palette.dark to Palette.darkColors)) {
             for (behind in listOf(scheme.background, scheme.surfaceContainerHigh)) {
-                val track = colors.glass.compositeOver(behind)
-                assertTrue("nombres sobre $behind", contrast(scheme.onSurface, track) >= 4.5f)
-                assertTrue("elegida sobre $behind", contrast(colors.onCapsule, colors.capsule.compositeOver(track)) >= 4.5f)
-                assertTrue("categoría sobre $behind", contrast(colors.onCapsule, colors.capsule.compositeOver(behind)) >= 4.5f)
+                assertTrue("elegida sobre $behind", contrast(colors.onCapsule, colors.capsule.compositeOver(behind)) >= 4.5f)
+                assertTrue("borde sobre $behind", contrast(scheme.outline, behind) >= 3f)
             }
+            assertTrue(contrast(Color.White, colors.block) >= 4.5f)
         }
     }
 
@@ -60,16 +48,6 @@ class PaletteTest {
             assertTrue(contrast(scheme.error, colors.panel) >= 3f)
             // Botón de borrar en las ventanas.
             assertTrue(contrast(scheme.onError, scheme.error) >= 4.5f)
-        }
-    }
-
-    @Test fun `el saldo se lee dentro y fuera del agua`() {
-        for ((scheme, colors) in listOf(Palette.light to Palette.lightColors, Palette.dark to Palette.darkColors)) {
-            assertTrue(contrast(Color.White, colors.block) >= 4.5f)
-            // Fuera del agua, el texto cae sobre el fondo o sobre la ola de atrás.
-            val back = colors.soft.copy(alpha = 0.55f).compositeOver(colors.panel)
-            for (behind in listOf(colors.panel, back)) assertTrue(contrast(scheme.onSurface, behind) >= 4.5f)
-            assertTrue(contrast(scheme.error, colors.panel) >= 4.5f)
         }
     }
 }

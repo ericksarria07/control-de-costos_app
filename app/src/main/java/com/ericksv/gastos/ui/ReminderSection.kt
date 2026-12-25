@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
@@ -82,7 +81,7 @@ fun ReminderSection(vm: AppViewModel) {
         Gray("Te avisa a las $time del día anterior.")
         if (preferences.reminder || preferences.fixedNotice) TextButton({ picking = true }) { Text("Cambiar la hora") }
         SwitchRow("Al acercarte a un límite", preferences.budgetNotice) { turn(Notice.BUDGET, it) }
-        Gray("Te avisa cuando una categoría llega al 80 % de su límite, y otra vez al 100 %.")
+        Gray("Te avisa cuando una categoría llega al 80 % y al 100 % de su límite.")
         if (!allowed && (preferences.reminder || preferences.fixedNotice || preferences.budgetNotice || refused)) {
             Text(
                 "Android no permite que la app muestre avisos. Actívalos en los ajustes del teléfono.",

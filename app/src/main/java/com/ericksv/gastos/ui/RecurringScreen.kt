@@ -1,6 +1,7 @@
 package com.ericksv.gastos.ui
 
-import com.ericksv.gastos.R
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -15,10 +16,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -53,11 +51,11 @@ fun RecurringScreen(
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Fijos", style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "Ingresos y gastos que se repiten cada mes. Se anotan solos cuando abres la app a partir del día indicado.",
+                    "Se repiten cada mes. La app los anota cuando la abres ese día o después.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium,
                 )
-                Button({ editing = 0 }, Modifier.padding(vertical = 8.dp)) { Text("Agregar") }
-                if (state.recurring.isEmpty()) EmptyNote("Aún no tienes ninguno", "Por ejemplo: tu sueldo, la renta o el internet.", R.drawable.ilustracion_vacio_calendario)
+                MainButton({ editing = 0 }, Modifier.padding(vertical = 8.dp)) { Text("Agregar") }
+                if (state.recurring.isEmpty()) EmptyNote("Aún no tienes ninguno", "Por ejemplo, tu sueldo, la renta o el internet.")
             }
         }
         for ((title, list) in listOf("Ingresos" to incomes, "Gastos" to expenses)) {
@@ -66,13 +64,18 @@ fun RecurringScreen(
             items(list, key = { it.id }) { item ->
                 Row(
                     Modifier.fillMaxWidth().clickable { editing = item.id }.padding(horizontal = 20.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    // El día del mes en que toca, en el mismo margen que los movimientos.
+                    Text(
+                        "${item.day}", Modifier.width(40.dp).clearAndSetSemantics { contentDescription = "Día ${item.day}" },
+                        style = MaterialTheme.typography.titleLarge,
+                    )
                     CategoryIcon(state.icons[item.categoryId] ?: "otros")
                     Column(Modifier.weight(1f)) {
                         Text(item.name, style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "${Money.format(item.amountCents, item.inUsd)}, día ${item.day}" + if (item.active) "" else ". En pausa",
+                            Money.format(item.amountCents, item.inUsd) + if (item.active) "" else ", en pausa",
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }

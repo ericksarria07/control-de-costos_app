@@ -1,5 +1,6 @@
 package com.ericksv.gastos.ui
 
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarDuration
@@ -55,9 +56,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.ericksv.gastos.R
-import com.kyant.backdrop.backdrops.layerBackdrop
 import kotlinx.coroutines.flow.MutableStateFlow
-import com.kyant.backdrop.backdrops.rememberLayerBackdrop
 
 private const val MOVEMENT = "movimiento/{id}"
 private const val EXCHANGE = "cambio/{id}"
@@ -114,18 +113,13 @@ fun GastosRoot(vm: AppViewModel, openAdd: MutableStateFlow<Boolean>) {
     fun close(screen: String) { if (nav.currentDestination?.route == screen) nav.popBackStack() }
 
     val background = MaterialTheme.colorScheme.background
-    val backdrop = rememberLayerBackdrop {
-        drawRect(background)
-        drawContent()
-    }
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
-    val barSpace = bottomInset + BarHeight + BarMargin * 2
+    val barSpace = bottomInset + BarHeight + 16.dp
     val sides = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal)
 
     Surface(color = background) {
         Box(Modifier.fillMaxSize()) {
-            // Solo el contenido entra en la capa que lee el vidrio; la barra va aparte, encima.
-            Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
+            Box(Modifier.fillMaxSize()) {
                 CompositionLocalProvider(LocalBarSpace provides barSpace) {
                     NavHost(
                         nav, "inicio",
@@ -190,9 +184,9 @@ fun GastosRoot(vm: AppViewModel, openAdd: MutableStateFlow<Boolean>) {
                 current >= 0, Modifier.align(Alignment.BottomCenter),
                 enter = fadeIn() + slideInVertically { it }, exit = fadeOut() + slideOutVertically { it },
             ) {
-                GlassBar(
-                    tabs, selected, backdrop, onAdd = { go("movimiento/0") },
-                    modifier = Modifier.windowInsetsPadding(sides).padding(bottom = bottomInset + BarMargin),
+                NavBar(
+                    tabs, selected, onAdd = { go("movimiento/0") },
+                    modifier = Modifier.windowInsetsPadding(sides).padding(bottom = bottomInset),
                     onSelect = { tab ->
                         nav.navigate(tab.route) {
                             popUpTo(nav.graph.findStartDestination().id) { saveState = true }
@@ -212,7 +206,7 @@ fun GastosRoot(vm: AppViewModel, openAdd: MutableStateFlow<Boolean>) {
             SnackbarHost(
                 snackbar,
                 Modifier.align(Alignment.BottomCenter).windowInsetsPadding(sides).imePadding()
-                    .padding(bottom = if (current >= 0) barSpace - BarMargin else bottomInset),
+                    .padding(bottom = if (current >= 0) barSpace - 8.dp else bottomInset),
             )
             var lastParty by remember { mutableIntStateOf(0) }
             LaunchedEffect(party) { party?.let { lastParty = it } }

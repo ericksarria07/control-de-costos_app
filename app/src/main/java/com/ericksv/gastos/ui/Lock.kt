@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -50,10 +49,10 @@ fun LockScreen(onUnlock: () -> Unit) {
         Icon(Icons.Default.Lock, null, Modifier.size(40.dp), tint = appColors.yours)
         Text("Mis gastos está bloqueada", style = MaterialTheme.typography.headlineSmall, textAlign = TextAlign.Center)
         Text(
-            "Usa tu huella, tu rostro o el bloqueo de pantalla para ver tus números.",
+            "Usa tu huella, tu rostro o el bloqueo de pantalla.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Button(onUnlock) { Text("Desbloquear", Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
+        MainButton(onUnlock) { Text("Desbloquear", Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
     }
 }

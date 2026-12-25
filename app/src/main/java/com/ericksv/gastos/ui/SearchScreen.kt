@@ -1,10 +1,8 @@
 package com.ericksv.gastos.ui
 
-import com.ericksv.gastos.R
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -12,11 +10,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -75,14 +71,14 @@ fun SearchScreen(
                 if (query.isNotEmpty()) IconButton({ query = "" }) { Icon(Icons.Default.Clear, "Borrar búsqueda") }
             },
         )
-        val filters = listOf(Option("Todos", Icons.Default.Menu)) + typeOptions().map { it.copy(label = it.label + "s") }
+        val filters = listOf(Option("Todos")) + typeOptions().map { it.copy(label = it.label + "s") }
         Choice(filters, filter, Modifier.padding(horizontal = 20.dp, vertical = 12.dp)) { filter = it }
         LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 24.dp)) {
             if (found.isEmpty()) {
                 item {
                     Column(Modifier.padding(horizontal = 20.dp)) {
-                        if (!asking) EmptyNote("Busca en todos los meses", "Por ejemplo: comida, taxi o 450.", R.drawable.ilustracion_vacio_lupa)
-                        else if (all != null) EmptyNote("Sin resultados", "Prueba con otra palabra o cambia el filtro.", R.drawable.ilustracion_vacio_lupa)
+                        if (!asking) EmptyNote("Busca en todos los meses", "Por ejemplo, comida, taxi o 450.")
+                        else if (all != null) EmptyNote("Sin resultados", "Prueba con otra palabra o cambia el filtro.")
                     }
                 }
             } else {

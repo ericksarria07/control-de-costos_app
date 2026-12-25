@@ -67,13 +67,13 @@ class SummaryWidget : GlanceAppWidget() {
         val amount = ColorProvider(if (short) Color(0xFFC4232F) else Color.Black, if (short) Color(0xFFFF8A8F) else Color.White)
         val open = actionStartActivity(Intent(context, MainActivity::class.java))
         Column(
-            GlanceModifier.fillMaxSize().cornerRadius(24.dp).background(ColorProvider(Color.White, Color.Black))
+            GlanceModifier.fillMaxSize().cornerRadius(16.dp).background(ColorProvider(Color.White, Color.Black))
                 .padding(16.dp).clickable(open),
             verticalAlignment = Alignment.Vertical.CenterVertically,
         ) {
             if (hidden) {
                 Text("Mis gastos", style = TextStyle(color = ink, fontSize = 20.sp, fontWeight = FontWeight.Bold))
-                Text("Toca para ver tus números", style = TextStyle(color = soft, fontSize = 13.sp))
+                Text("Toca para abrir", style = TextStyle(color = soft, fontSize = 13.sp))
             } else {
                 Text(if (short) "Te faltan" else "Te quedan", style = TextStyle(color = soft, fontSize = 13.sp))
                 Text(Money.format(abs(state.balance)), style = TextStyle(color = amount, fontSize = 26.sp, fontWeight = FontWeight.Bold), maxLines = 1)
@@ -81,17 +81,17 @@ class SummaryWidget : GlanceAppWidget() {
             }
             // No muestra dinero, así que también sale con el bloqueo activado.
             if (state.streak.days > 0) {
-                Text(if (state.streak.days == 1) "1 día de racha" else state.streak.label(), style = TextStyle(color = blue, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+                Text(if (state.streak.days == 1) "1 día anotando" else state.streak.label(), style = TextStyle(color = blue, fontSize = 13.sp, fontWeight = FontWeight.Bold), maxLines = 1)
             }
             Spacer(GlanceModifier.height(10.dp))
             Row(GlanceModifier.fillMaxWidth()) {
                 Box(
-                    GlanceModifier.fillMaxWidth().cornerRadius(20.dp).background(ColorProvider(Color(0xFF1447E6), Color(0xFF1447E6)))
+                    GlanceModifier.fillMaxWidth().cornerRadius(6.dp).background(ColorProvider(Color(0xFF1447E6), Color(0xFF1447E6)))
                         .padding(vertical = 10.dp).clickable(actionStartActivity(MainActivity.openAdd(context)))
                         .semantics { contentDescription = "Anotar" },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text("+  Anotar", style = TextStyle(color = ColorProvider(Color.White, Color.White), fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                    Text("Anotar", style = TextStyle(color = ColorProvider(Color.White, Color.White), fontSize = 15.sp, fontWeight = FontWeight.Bold))
                 }
             }
         }

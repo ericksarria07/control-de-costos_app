@@ -8,7 +8,7 @@ La moneda principal es el córdoba y se puede anotar en dólares. La app usa int
 
 Hecha con Kotlin, Jetpack Compose y Room. Funciona en Android 8 o superior.
 
-La tipografía es Archivo, con licencia libre SIL OFL (`app/src/main/assets/licencias`). En los colores, el negro es lo que salió y el azul lo que sigue siendo tuyo (`ui/Theme.kt`).
+La tipografía es Barlow, con licencia libre SIL OFL (`app/src/main/assets/licencias`). En los colores, el negro es lo que salió y el azul lo que sigue siendo tuyo (`ui/Theme.kt`).
 
 ## Organización
 

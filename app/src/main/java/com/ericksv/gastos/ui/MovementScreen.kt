@@ -15,11 +15,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -28,7 +25,6 @@ import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -46,12 +42,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import com.ericksv.gastos.R
 import com.ericksv.gastos.data.Category
 import com.ericksv.gastos.data.Movement
 import com.ericksv.gastos.domain.EntryDate
@@ -62,21 +55,14 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 
 /** Gasto, ingreso y cambio, en ese orden. */
-@Composable
-fun typeOptions() = listOf(
-    Option("Gasto", ImageVector.vectorResource(R.drawable.ic_out)),
-    Option("Ingreso", ImageVector.vectorResource(R.drawable.ic_in)),
-    Option("Cambio", ImageVector.vectorResource(R.drawable.ic_exchange)),
-)
+fun typeOptions() = listOf(Option("Gasto"), Option("Ingreso"), Option("Cambio"))
 
 /** Anotar algo nuevo: gasto, ingreso o cambio de moneda. Al pasar de uno a otro se conserva lo escrito en cada uno. */
 @Composable
 fun AddScreen(state: UiState, vm: AppViewModel, onClose: () -> Unit) {
     var type by rememberSaveable { mutableIntStateOf(0) }
     val types = typeOptions()
-    // Fuera de los formularios, para que la cápsula termine su recorrido al pasar de uno a otro.
-    val motion = rememberChoiceMotion(types.size, type)
-    val toggle = @Composable { Choice(types, type, motion = motion) { type = it } }
+    val toggle = @Composable { Choice(types, type) { type = it } }
     rememberSaveableStateHolder().SaveableStateProvider(type == 2) {
         if (type == 2) ExchangeScreen(0, vm, onClose, toggle)
         else MovementScreen(0, state, vm, onClose, type == 1, toggle)
@@ -203,7 +189,7 @@ fun MovementScreen(
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
         }
-        Button(
+        MainButton(
             onClick = {
                 tried = true
                 if (cordobas != null && categoryId != 0L && dateAllowed(date)) {
@@ -244,10 +230,10 @@ fun CategoryChips(categories: List<Category>, selected: Long, missing: Boolean, 
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             categories.forEach {
                 FilterChip(
-                    selected == it.id, { onSelect(it.id) }, label = { Text(it.name) }, shape = CircleShape,
+                    selected == it.id, { onSelect(it.id) }, label = { Text(it.name) }, shape = Corner,
                     border = FilterChipDefaults.filterChipBorder(
                         enabled = true, selected = selected == it.id,
-                        borderColor = MaterialTheme.colorScheme.outlineVariant, selectedBorderColor = Color.Transparent,
+                        borderColor = MaterialTheme.colorScheme.outline, selectedBorderColor = Color.Transparent,
                     ),
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = appColors.capsule, selectedLabelColor = appColors.onCapsule,
@@ -307,7 +293,7 @@ fun DateField(date: String, onChange: (String) -> Unit) {
                 }, enabled = picker.selectedDateMillis?.let(UntilToday::isSelectableDate) == true)
             },
             dismissButton = { DialogTextButton("Cancelar", { pickDate = false }) },
-            shape = RoundedCornerShape(28.dp), tonalElevation = 0.dp, colors = colors,
+            shape = DialogCorner, tonalElevation = 0.dp, colors = colors,
         ) { DatePicker(picker, colors = colors) }
     }
 }
