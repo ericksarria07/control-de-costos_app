@@ -1,5 +1,8 @@
 package com.ericksv.gastos.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.background
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -7,7 +10,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Row
@@ -31,13 +33,10 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -80,18 +79,17 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimit
             item {
                 SectionTitle("Tasa del dólar")
                 Text(
-                    "Es la oficial del Banco Central de Nicaragua. Para consultarla no se envía ninguno de " +
-                        "tus movimientos.",
+                    "La app consulta la oficial del Banco Central de Nicaragua. No envía tus movimientos.",
                     Modifier.padding(horizontal = 20.dp), style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             item {
-                SectionTitle("Recordatorio y seguridad")
+                SectionTitle("Avisos y bloqueo")
                 ReminderSection(vm)
             }
             item {
-                SectionTitle("Presupuestos")
+                SectionTitle("Límites")
                 SettingRow("Límites mensuales", onClick = onLimits)
             }
             item {
@@ -106,9 +104,8 @@ fun SettingsScreen(state: UiState, vm: AppViewModel, onBack: () -> Unit, onLimit
                         Modifier.padding(top = 20.dp), style = MaterialTheme.typography.titleMedium,
                     )
                     Explanation(
-                        "Es un respaldo aparte, aunque no inicies sesión. Android guarda tus datos cifrados más o menos una " +
-                            "vez al día y vuelven solos al reinstalar la app. El teléfono necesita bloqueo de pantalla y la " +
-                            "copia de Google activada.",
+                        "Android guarda tus datos cifrados cerca de una vez al día, aunque no inicies sesión. Al reinstalar la " +
+                            "app, los recuperas. El teléfono necesita bloqueo de pantalla y la copia de Google activada.",
                     )
                     SecondaryButton({ openBackupSettings(context) }) { Text("Revisar en el teléfono") }
                 }
@@ -174,7 +171,7 @@ private fun SettingRow(title: String, icon: String? = null, onClick: () -> Unit)
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = if (icon != null) 10.dp else 14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) CategoryIcon(icon, size = 36.dp)
+        if (icon != null) CategoryIcon(icon)
         Text(title, style = MaterialTheme.typography.bodyLarge)
     }
 }
@@ -204,14 +201,12 @@ private fun CategoryDialog(
                 FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     CategoryIcons.all.forEach { key ->
                         val selected = key == icon
-                        CategoryIcon(
-                            key,
-                            Modifier.clip(CircleShape).selectable(selected, role = Role.RadioButton) { chosen = key }
+                        Box(
+                            Modifier.size(48.dp).clip(Corner).background(if (selected) appColors.capsule else appColors.panel)
+                                .selectable(selected, role = Role.RadioButton) { chosen = key }
                                 .semantics { contentDescription = "Icono $key" },
-                            size = 44.dp,
-                            background = if (selected) appColors.capsule else appColors.panel,
-                            tint = if (selected) appColors.onCapsule else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                            Alignment.Center,
+                        ) { CategoryIcon(key, tint = if (selected) appColors.onCapsule else MaterialTheme.colorScheme.onSurfaceVariant) }
                     }
                 }
                 // Siempre debe quedar al menos una de cada tipo.

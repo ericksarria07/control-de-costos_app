@@ -31,12 +31,10 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -56,22 +54,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
@@ -81,8 +71,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
-import com.ericksv.gastos.R
-import com.ericksv.gastos.domain.Liquid
 import com.ericksv.gastos.domain.Money
 import com.ericksv.gastos.domain.MonthStory
 import kotlinx.coroutines.launch
@@ -161,7 +149,7 @@ fun StoryScreen(story: MonthStory, names: Map<Long, String>, icons: Map<Long, St
             index, label = "historia",
             transitionSpec = {
                 val side = if (targetState > initialState) 1 else -1
-                slideInHorizontally(tween(320)) { it * side } togetherWith slideOutHorizontally(tween(320)) { -it * side / 3 }
+                slideInHorizontally(tween(280)) { it * side } togetherWith slideOutHorizontally(tween(280)) { -it * side }
             },
         ) { i ->
             val page = pages[i]
@@ -170,11 +158,11 @@ fun StoryScreen(story: MonthStory, names: Map<Long, String>, icons: Map<Long, St
             Box(Modifier.fillMaxSize().background(page.background)) {
                 val shown = { enter.value }
                 when (page) {
-                    Page.INTRO -> Intro(story, shown)
+                    Page.INTRO -> Intro(story)
                     Page.SPENT -> Spent(story, shown)
                     Page.STAR -> Star(story, names[story.starCategory].orEmpty(), icons[story.starCategory] ?: "otros", shown)
                     Page.DAY -> DearestDay(story, shown)
-                    Page.LEFT -> if (story.left >= 0) Left(story, animated) else Over(story, shown)
+                    Page.LEFT -> Left(story, shown)
                     Page.SAVED -> Saved(story, shown)
                     Page.END -> End(story, names[story.starCategory].orEmpty(), icons[story.starCategory] ?: "otros", onClose)
                 }
@@ -191,12 +179,11 @@ private fun BoxScope.Header(count: Int, index: Int, progress: () -> Float, onClo
         Canvas(Modifier.fillMaxWidth().height(3.dp)) {
             val gap = 5.dp.toPx()
             val width = (size.width - gap * (count - 1)) / count
-            val round = CornerRadius(size.height / 2)
             for (i in 0 until count) {
                 val start = Offset(i * (width + gap), 0f)
-                drawRoundRect(Color.White.copy(alpha = 0.35f), start, Size(width, size.height), round)
+                drawRoundRect(Color.White.copy(alpha = 0.35f), start, Size(width, size.height))
                 val done = when { i < index -> 1f; i == index -> progress(); else -> 0f }
-                if (done > 0f) drawRoundRect(Color.White, start, Size(width * done, size.height), round)
+                if (done > 0f) drawRoundRect(Color.White, start, Size(width * done, size.height))
             }
         }
         IconButton(onClose, Modifier.align(Alignment.End).padding(top = 4.dp)) { Icon(Icons.Default.Close, "Cerrar historias", tint = Color.White) }
@@ -207,7 +194,7 @@ private fun BoxScope.Header(count: Int, index: Int, progress: () -> Float, onClo
 @Composable
 private fun Told(label: String, big: String, detail: String?, enter: () -> Float, picture: @Composable ColumnScope.() -> Unit) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(start = 28.dp, end = 28.dp, top = 76.dp, bottom = 28.dp)) {
-        Column(Modifier.graphicsLayer { alpha = (enter() * 2).coerceAtMost(1f); translationY = (1f - enter()) * 40.dp.toPx() }) {
+        Column {
             Text(label, style = MaterialTheme.typography.titleLarge, color = Color.White)
             BigAmount(big, Modifier.fillMaxWidth(), Color.White, MaterialTheme.typography.displayLarge)
             if (detail != null) {
@@ -219,11 +206,11 @@ private fun Told(label: String, big: String, detail: String?, enter: () -> Float
 }
 
 @Composable
-private fun Intro(story: MonthStory, enter: () -> Float) {
+private fun Intro(story: MonthStory) {
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(28.dp), verticalArrangement = Arrangement.Bottom) {
-        Text("Así fue tu", style = MaterialTheme.typography.headlineSmall, color = Faint)
+        Text("Tu mes de", style = MaterialTheme.typography.headlineSmall, color = Faint)
         BigAmount(
-            story.month.monthName(), Modifier.fillMaxWidth().graphicsLayer { translationY = (1f - enter()) * 220.dp.toPx(); alpha = enter() },
+            story.month.monthName(), Modifier.fillMaxWidth(),
             Color.White, MaterialTheme.typography.displayLarge.copy(fontSize = 110.sp, lineHeight = 116.sp),
         )
         Text(
@@ -252,9 +239,9 @@ private fun Spent(story: MonthStory, enter: () -> Float) {
                 val turn = ((enter() * 1.8f) - 0.8f * i / story.byDay.size).coerceIn(0f, 1f)
                 val height = (size.height * cents / top * turn).coerceAtLeast(3.dp.toPx())
                 val strong = i + 1 == story.dearestDay.dayOfMonth
-                drawRoundRect(
-                    Color.White.copy(alpha = if (strong) 1f else 0.45f), Offset(slot * i + slot * 0.14f, size.height - height),
-                    Size(slot * 0.72f, height), CornerRadius(slot * 0.3f),
+                drawRect(
+                    Color.White.copy(alpha = if (strong) 1f else 0.45f), Offset(slot * i + slot * 0.1f, size.height - height),
+                    Size(slot * 0.8f, height),
                 )
             }
         }
@@ -266,20 +253,12 @@ private fun Spent(story: MonthStory, enter: () -> Float) {
 
 @Composable
 private fun Star(story: MonthStory, name: String, icon: String, enter: () -> Float) {
-    Told("Lo que más pesó", name, "${Money.format(story.starCents)}, el ${story.starPercent} % de tu gasto", enter) {
-        Box(Modifier.fillMaxWidth().weight(1f), Alignment.Center) {
-            Canvas(Modifier.size(260.dp)) {
-                val line = Stroke(18.dp.toPx(), cap = StrokeCap.Round)
-                val inset = line.width / 2
-                val area = Size(size.width - line.width, size.height - line.width)
-                drawArc(Color.White.copy(alpha = 0.14f), 0f, 360f, false, Offset(inset, inset), area, style = line)
-                drawArc(Color(0xFF4D82FF), -90f, 3.6f * story.starPercent * enter(), false, Offset(inset, inset), area, style = line)
-            }
-            CategoryIcon(
-                icon, Modifier.graphicsLayer { val s = 0.5f + enter() * 0.5f; scaleX = s; scaleY = s; alpha = enter() },
-                size = 168.dp, background = Color.White, tint = Blue,
-            )
-        }
+    Told("En lo que más gastaste", name, "${Money.format(story.starCents)}, el ${story.starPercent} % de tu gasto", enter) {
+        CategoryIcon(icon, Modifier.padding(top = 40.dp), size = 96.dp, tint = Color.White)
+        Spacer(Modifier.weight(1f))
+        Amount(name, story.starCents, story.spent, story.spent, enter)
+        Spacer(Modifier.height(24.dp))
+        Amount("Todo el mes", story.spent, story.spent, story.spent, enter)
     }
 }
 
@@ -287,9 +266,9 @@ private fun Star(story: MonthStory, name: String, icon: String, enter: () -> Flo
 private fun DearestDay(story: MonthStory, enter: () -> Float) {
     val measurer = rememberTextMeasurer()
     val letters = MaterialTheme.typography.labelLarge
-    Told("Tu día más caro", story.dearestDay.weekLabel(), "Se fueron ${Money.format(story.dearestCents)}", enter) {
+    Told("Tu día más caro", story.dearestDay.weekLabel(), "Gastaste ${Money.format(story.dearestCents)}", enter) {
         Box(Modifier.fillMaxWidth().weight(1f), Alignment.Center) {
-            // Calendario del mes, de lunes a domingo; cada círculo, más lleno cuanto más se gastó.
+            // Calendario del mes, de lunes a domingo; cada casilla, más fuerte cuanto más se gastó.
             Canvas(Modifier.fillMaxSize().padding(vertical = 24.dp)) {
                 val before = story.month.atDay(1).dayOfWeek.value - 1
                 val weeks = (before + story.byDay.size + 6) / 7
@@ -304,7 +283,7 @@ private fun DearestDay(story: MonthStory, enter: () -> Float) {
                 }
                 story.byDay.forEachIndexed { i, cents ->
                     val place = before + i
-                    val center = Offset(left + slot * (place % 7 + 0.5f), up + slot * (place / 7 + 0.5f))
+                    val corner = Offset(left + slot * (place % 7), up + slot * (place / 7))
                     val turn = ((enter() * 1.6f) - 0.6f * i / story.byDay.size).coerceIn(0f, 1f)
                     val dearest = i + 1 == story.dearestDay.dayOfMonth
                     val color = when {
@@ -312,40 +291,27 @@ private fun DearestDay(story: MonthStory, enter: () -> Float) {
                         cents > 0 -> Color(0xFF4D82FF).copy(alpha = 0.35f + 0.65f * cents / top)
                         else -> Color.White.copy(alpha = 0.12f)
                     }
-                    drawCircle(color, slot * (if (dearest) 0.46f else 0.36f) * turn, center)
+                    val gap = 1.5.dp.toPx()
+                    drawRect(color, corner + Offset(gap, gap), Size(slot - gap * 2, slot - gap * 2), alpha = turn)
                 }
             }
         }
     }
 }
 
+/** Las dos cantidades en la misma escala. Si se gastó más de lo que entró, el exceso va en rojo. */
 @Composable
-private fun BoxScope.Left(story: MonthStory, animated: Boolean) {
-    val water = remember { Water(0f) }
-    LaunchedEffect(Unit) { water.change { fillTo(Liquid.levelFor(story.income, story.spent)); if (!animated) settle() } }
-    if (animated) {
-        LaunchedEffect(water.moving) { if (water.moving) water.run() }
-        LeanEffect(water::lean)
-    }
-    val front = remember { Path() }
-    val back = remember { Path() }
-    Box(
-        Modifier.matchParentSize().drawBehind {
-            water.frame
-            drawPath(water.shape(back, size, mirrored = true, lift = 14.dp.toPx()), Color(0xFF2F57C4))
-            drawPath(water.shape(front, size), Blue)
-        },
-    )
-    Told("Te quedaron", Money.format(story.left), "El ${story.leftPercent ?: 0} % de lo que ingresaste", { 1f }) {}
-}
-
-/** Se gastó más de lo que entró: las dos cantidades frente a frente, con el exceso en rojo. */
-@Composable
-private fun Over(story: MonthStory, enter: () -> Float) {
-    Told("Gastaste de más", Money.format(-story.left), null, enter) {
+private fun Left(story: MonthStory, enter: () -> Float) {
+    val over = story.left < 0
+    val full = maxOf(story.income, story.spent)
+    Told(
+        if (over) "Gastaste de más" else "Te quedaron", Money.format(abs(story.left)),
+        if (over) null else "El ${story.leftPercent ?: 0} % de lo que ingresaste", enter,
+    ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically)) {
-            Amount("Ingresaste", story.income, story.income, story.spent, enter)
-            Amount("Gastaste", story.spent, story.income, story.spent, enter)
+            Amount("Ingresaste", story.income, story.income, full, enter)
+            Amount("Gastaste", story.spent, story.income, full, enter)
+            if (!over) Amount("Te quedaron", story.left, story.income, full, enter)
         }
     }
 }
@@ -359,25 +325,23 @@ private fun Amount(label: String, cents: Long, limit: Long, full: Long, enter: (
             Text(Money.format(cents), style = MaterialTheme.typography.titleMedium, color = Color.White)
         }
         Canvas(Modifier.fillMaxWidth().height(44.dp)) {
-            val round = CornerRadius(12.dp.toPx())
-            val width = size.width * cents / full * enter()
+            val width = size.width * cents / full.coerceAtLeast(1) * enter()
             // Un exceso pequeño también tiene que verse.
             val extra = if (cents > limit) maxOf(size.width * (cents - limit) / full, 14.dp.toPx()) * enter() else 0f
             val gap = if (extra > 0f) 4.dp.toPx() else 0f
-            drawRoundRect(Color.White, size = Size((width - extra - gap).coerceAtLeast(0f), size.height), cornerRadius = round)
-            if (extra > 0f) drawRoundRect(Color(0xFFFF6B72), Offset(width - extra, 0f), Size(extra, size.height), CornerRadius(minOf(round.x, extra / 2)))
+            drawRect(Color.White, size = Size((width - extra - gap).coerceAtLeast(0f), size.height))
+            if (extra > 0f) drawRect(Color(0xFFFF6B72), Offset(width - extra, 0f), Size(extra, size.height))
         }
     }
 }
 
 @Composable
 private fun Saved(story: MonthStory, enter: () -> Float) {
-    Told("Y guardaste", Money.format(story.saved), "Tu ahorro creció en ${story.month.monthName()}", enter) {
-        Box(Modifier.fillMaxWidth().weight(1f), Alignment.Center) {
-            Icon(
-                painterResource(R.drawable.ic_savings), null, tint = Color.White,
-                modifier = Modifier.size(210.dp).graphicsLayer { rotationY = (1f - enter()) * 540f; alpha = enter(); cameraDistance = 14f * density },
-            )
+    Told("Guardaste", Money.format(story.saved), "Tu ahorro creció en ${story.month.monthName()}", enter) {
+        val full = maxOf(story.income, story.saved)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(28.dp, Alignment.CenterVertically)) {
+            if (story.income > 0) Amount("Ingresaste", story.income, full, full, enter)
+            Amount("Guardaste", story.saved, full, full, enter)
         }
     }
 }
@@ -419,14 +383,14 @@ private fun End(story: MonthStory, star: String, icon: String, onClose: () -> Un
                 ),
             )
         }
-        Button(
+        MainButton(
             { scope.launch { shareStory(context, layer.toImageBitmap(), story.month) } }, Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Color.White, contentColor = Color.Black),
         ) {
             Icon(Icons.Default.Share, null, Modifier.padding(end = 8.dp).size(20.dp))
             Text("Compartir imagen", Modifier.padding(vertical = 6.dp))
         }
-        Button(
+        MainButton(
             onClose, Modifier.fillMaxWidth(),
             colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent, contentColor = Color.White),
         ) { Text("Terminar") }
@@ -436,7 +400,7 @@ private fun End(story: MonthStory, star: String, icon: String, onClose: () -> Un
 @Composable
 private fun ShareCard(story: MonthStory, star: String, icon: String, amounts: Boolean) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp)).background(Blue).padding(24.dp),
+        Modifier.fillMaxWidth().background(Blue).padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
         Column {
@@ -444,8 +408,8 @@ private fun ShareCard(story: MonthStory, star: String, icon: String, amounts: Bo
             BigAmount(story.month.monthName(), Modifier.fillMaxWidth(), Color.White, MaterialTheme.typography.displayLarge)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            CategoryIcon(icon, size = 52.dp, background = Color.White, tint = Blue)
-            Fact("Lo que más pesó", star + if (amounts) ", ${Money.format(story.starCents)}" else ", ${story.starPercent} %")
+            CategoryIcon(icon, size = 40.dp, tint = Color.White)
+            Fact("En lo que más gasté", star + if (amounts) ", ${Money.format(story.starCents)}" else ", ${story.starPercent} %")
         }
         if (amounts) Fact("Gasté", Money.format(story.spent))
         story.changePercent?.let {

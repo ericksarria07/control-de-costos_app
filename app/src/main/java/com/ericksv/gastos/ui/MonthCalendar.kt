@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -28,7 +27,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
@@ -41,7 +39,7 @@ import androidx.compose.ui.unit.dp
 import com.ericksv.gastos.domain.DayHeat
 import java.time.LocalDate
 
-/** Un círculo por día: cuanto más se gastó, más fuerte el color. Al tocar uno se abren sus gastos debajo. */
+/** Una casilla por día: cuanto más se gastó, más fuerte el color. Al tocar uno se abren sus gastos debajo. */
 @Composable
 fun MonthCalendar(state: UiState, onOpen: (Long) -> Unit) {
     val expenses = remember(state.movements) { state.movements.filter { !it.isIncome } }
@@ -114,8 +112,8 @@ private fun Day(date: LocalDate, cents: Long, top: Long, today: LocalDate, money
         else -> Color.White
     }
     Box(
-        Modifier.fillMaxSize().padding(2.5.dp).clip(CircleShape).background(fill)
-            .then(if (date == today) Modifier.border(2.dp, appColors.yours, CircleShape) else Modifier)
+        Modifier.fillMaxSize().padding(1.dp).background(fill)
+            .then(if (date == today) Modifier.border(2.dp, appColors.yours) else Modifier)
             .then(
                 if (ahead) Modifier.clearAndSetSemantics {}
                 else Modifier.clickable(onClickLabel = if (open) "Ocultar gastos" else "Ver gastos", onClick = onClick)

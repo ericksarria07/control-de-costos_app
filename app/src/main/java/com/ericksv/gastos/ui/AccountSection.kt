@@ -10,11 +10,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -62,10 +59,10 @@ fun AccountSection(vm: AppViewModel) {
         Text(email ?: "Guarda tus datos en tu cuenta", style = MaterialTheme.typography.titleMedium)
         if (email == null) {
             Gray(
-                "Inicia sesión y la app guardará una copia en tu Google Drive cada vez que anotes algo. Si cambias de teléfono, " +
-                    "la recuperas. La app solo ve su propia carpeta; Google protege la copia, pero no lleva una contraseña aparte.",
+                "Con la sesión iniciada, la app guarda una copia en tu Google Drive cada vez que anotas algo. Puedes recuperarla en " +
+                    "otro teléfono. La app solo ve su propia carpeta. La copia no lleva una contraseña aparte.",
             )
-            Button(signIn, enabled = !busy) { Text(if (busy) "Conectando…" else "Iniciar sesión con Google") }
+            MainButton(signIn, enabled = !busy) { Text(if (busy) "Conectando…" else "Iniciar sesión con Google") }
         } else {
             val problem = account.problem
             when {
@@ -82,9 +79,9 @@ fun AccountSection(vm: AppViewModel) {
                 )
             }
             when {
-                problem == CopyProblem.SIGN_IN -> Button(signIn, enabled = !busy) { Text("Iniciar sesión de nuevo") }
-                account.mustChoose -> Button(vm::openAccountList, enabled = !busy) { Text("Recuperar una copia") }
-                else -> Button(vm::saveToAccount, enabled = !busy) { Text(if (busy) "Un momento…" else "Guardar ahora") }
+                problem == CopyProblem.SIGN_IN -> MainButton(signIn, enabled = !busy) { Text("Iniciar sesión de nuevo") }
+                account.mustChoose -> MainButton(vm::openAccountList, enabled = !busy) { Text("Recuperar una copia") }
+                else -> MainButton(vm::saveToAccount, enabled = !busy) { Text(if (busy) "Un momento…" else "Guardar ahora") }
             }
             if (account.mustChoose) SecondaryButton(vm::keepPhone, enabled = !busy) { Text("Seguir con este teléfono") }
             else SecondaryButton(vm::openAccountList, enabled = !busy) { Text("Recuperar una copia") }

@@ -1,6 +1,6 @@
 package com.ericksv.gastos.ui
 
-import com.ericksv.gastos.R
+import java.time.LocalDate
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
@@ -54,7 +53,7 @@ fun SummaryScreen(state: UiState, onMove: (Long) -> Unit, onPick: (YearMonth) ->
         item { MonthSwitcher(state.month, onMove, Modifier.padding(start = 20.dp, end = 8.dp)) }
         item {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp)) {
-                Text("Gastaste", style = MaterialTheme.typography.bodyLarge)
+                Text("Gastaste", style = MaterialTheme.typography.titleMedium)
                 BigAmount(state.money(state.spent), Modifier.fillMaxWidth())
                 comparison(state, state.spent, state.previousSpent, whole = true)?.let { (text, color) ->
                     Text(text, style = MaterialTheme.typography.bodyMedium, color = color)
@@ -71,11 +70,11 @@ fun SummaryScreen(state: UiState, onMove: (Long) -> Unit, onPick: (YearMonth) ->
         if (rows.isEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 20.dp)) {
-                    EmptyNote("Sin gastos este mes", "Aquí verás en qué se va tu dinero.", R.drawable.ilustracion_vacio_barras)
+                    EmptyNote("Sin gastos este mes", "Cuando anotes uno, saldrá aquí por día y por categoría.")
                 }
             }
         } else {
-            item { SectionTitle("Día a día") }
+            item { SectionTitle("Por día") }
             item(key = "calendario") { MonthCalendar(state, onOpen) }
             item { SectionTitle("Por categoría") }
         }
@@ -85,7 +84,11 @@ fun SummaryScreen(state: UiState, onMove: (Long) -> Unit, onPick: (YearMonth) ->
                 CategoryRow(state, id, cents, max, first = index == 0, expanded) { open = if (expanded) null else id }
                 AnimatedVisibility(expanded, enter = expandVertically() + fadeIn(), exit = shrinkVertically() + fadeOut()) {
                     Column(Modifier.padding(bottom = 8.dp)) {
-                        state.movements.filter { !it.isIncome && it.categoryId == id }.forEach { MovementRow(it, state) { onOpen(it.id) } }
+                        val items = state.movements.filter { !it.isIncome && it.categoryId == id }
+                        items.forEachIndexed { i, item ->
+                            val day = item.date.takeIf { i == 0 || items[i - 1].date != it }
+                            MovementRow(item, state, margin = { DayMargin(day?.let(LocalDate::parse)) }) { onOpen(item.id) }
+                        }
                     }
                 }
             }
@@ -106,15 +109,15 @@ private fun CategoryRow(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CategoryIcon(state.icons[id] ?: "otros", size = 36.dp)
+            CategoryIcon(state.icons[id] ?: "otros")
             Text(state.names[id].orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Text(state.money(cents), style = MaterialTheme.typography.titleMedium)
             Icon(Icons.Default.KeyboardArrowDown, null, Modifier.graphicsLayer { rotationZ = turn })
         }
         // Solo la categoría con más gasto va en negro.
         Box(
-            Modifier.fillMaxWidth((cents.toFloat() / max).coerceAtLeast(0.02f)).height(20.dp)
-                .background(if (first) appColors.spent else appColors.muted, RoundedCornerShape(6.dp)),
+            Modifier.fillMaxWidth((cents.toFloat() / max).coerceAtLeast(0.02f)).height(8.dp)
+                .background(if (first) appColors.spent else appColors.muted),
         )
         val share = (cents * 100.0 / state.spent).roundToInt()
         Detail(if (share == 0) "Menos del 1 % del total" else "$share % del total")
@@ -132,7 +135,7 @@ private fun CategoryRow(
 private fun comparison(state: UiState, now: Long, before: Long, whole: Boolean): Pair<String, Color>? {
     val previous = state.month.minusMonths(1)
     val name = previous.monthName()
-    val period = if (state.comparedUntil < previous.lengthOfMonth()) "del 1 al ${state.comparedUntil} de $name" else "en $name"
+    val period = if (state.comparedUntil < previous.lengthOfMonth()) "entre el 1 y el ${state.comparedUntil} de $name" else "en $name"
     val gap = now - before
     val hadAny = state.spendHistory.any { it.month == previous && it.cents > 0 } || before > 0
     return when {

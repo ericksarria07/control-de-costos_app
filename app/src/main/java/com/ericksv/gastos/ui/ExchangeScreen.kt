@@ -12,12 +12,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -37,7 +35,7 @@ import com.ericksv.gastos.domain.Money
 import java.time.LocalDate
 import kotlin.math.abs
 
-private val directions = listOf(Option("Doy dólares", symbol = "US$"), Option("Doy córdobas", symbol = "C$"))
+private val directions = listOf(Option("Doy dólares"), Option("Doy córdobas"))
 
 /** Cambio entre dólares y córdobas. [typeToggle] permite pasar a gasto o ingreso; null al editar. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -123,7 +121,7 @@ fun ExchangeScreen(id: Long, vm: AppViewModel, onClose: () -> Unit, typeToggle: 
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
             )
         }
-        Button(
+        MainButton(
             onClick = {
                 tried = true
                 if (usd != null && cordobas != null && rate != null && dateAllowed(date)) {
@@ -161,6 +159,6 @@ private fun ExchangeSummary(usd: Long?, cordobas: Long?, rate: Long?, official: 
                 Detail("${Money.format(abs(gain))} ${if (gain > 0) "a tu favor" else "en contra"} frente a la tasa oficial")
             }
         }
-        Detail("No cuenta como gasto ni ingreso: solo pasa dinero de una moneda a la otra.")
+        Detail("No cuenta como gasto ni como ingreso.")
     }
 }

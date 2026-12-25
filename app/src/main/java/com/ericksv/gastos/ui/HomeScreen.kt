@@ -1,11 +1,8 @@
 package com.ericksv.gastos.ui
 
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.draw.clip
 import java.time.YearMonth
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.customActions
@@ -16,7 +13,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.SwipeToDismissBox
-import com.ericksv.gastos.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -38,7 +34,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.ericksv.gastos.data.CurrencyExchange
 import com.ericksv.gastos.data.Movement
@@ -80,7 +75,7 @@ fun HomeScreen(
             }
         }
         if (budgets.isNotEmpty()) {
-            item { SectionTitle("Presupuestos") }
+            item { SectionTitle("Límites") }
             items(budgets, key = { "p${it.id}" }) {
                 BudgetBar(
                     it.name, state.spentByCategory[it.id] ?: 0, it.budgetCents ?: 0, state::money,
@@ -93,19 +88,26 @@ fun HomeScreen(
             item {
                 Column(Modifier.padding(horizontal = 20.dp)) {
                     EmptyNote(
-                        "Nada anotado este mes", "Toca + para registrar un gasto, un ingreso o un cambio.",
-                        R.drawable.ilustracion_vacio_recibo,
+                        "Nada anotado este mes", "Toca Anotar para agregar un gasto, un ingreso o un cambio.",
                     )
                 }
             }
         }
+        if (days.isNotEmpty()) item { SectionTitle("Movimientos") }
         days.forEach { date ->
-            item(key = date) { SectionTitle(LocalDate.parse(date).dayLabel()) }
-            items(movements[date].orEmpty(), key = { it.id }) {
-                SwipeToDelete({ onDeleteMovement(it) }) { MovementRow(it, state) { onOpen(it.id) } }
+            val day = LocalDate.parse(date)
+            val moves = movements[date].orEmpty()
+            item(key = date) { HorizontalDivider(Modifier.padding(horizontal = 20.dp), color = MaterialTheme.colorScheme.outlineVariant) }
+            // El día se escribe una vez, en el margen de su primer renglón.
+            itemsIndexed(moves, key = { _, it -> it.id }) { i, it ->
+                SwipeToDelete({ onDeleteMovement(it) }) {
+                    MovementRow(it, state, margin = { DayMargin(day.takeIf { i == 0 }) }) { onOpen(it.id) }
+                }
             }
-            items(exchanges[date].orEmpty(), key = { "c${it.id}" }) {
-                SwipeToDelete({ onDeleteExchange(it) }) { ExchangeRow(it) { onOpenExchange(it.id) } }
+            itemsIndexed(exchanges[date].orEmpty(), key = { _, it -> "c${it.id}" }) { i, it ->
+                SwipeToDelete({ onDeleteExchange(it) }) {
+                    ExchangeRow(it, margin = { DayMargin(day.takeIf { i == 0 && moves.isEmpty() }) }) { onOpenExchange(it.id) }
+                }
             }
         }
     }
@@ -114,43 +116,35 @@ fun HomeScreen(
 /** Invitación a ver las historias del mes que terminó. */
 @Composable
 private fun StoryCard(month: YearMonth, onOpen: () -> Unit, onDismiss: () -> Unit) {
-    val ink = MaterialTheme.colorScheme.surface
     Row(
-        Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp))
-            .background(MaterialTheme.colorScheme.onSurface).clickable(onClickLabel = "Ver historias", onClick = onOpen)
-            .padding(start = 18.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+        Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().background(appColors.panel)
+            .clickable(onClickLabel = "Ver historias", onClick = onOpen).padding(start = 14.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.size(44.dp).background(appColors.block, CircleShape), Alignment.Center) {
-            Icon(Icons.Default.PlayArrow, null, tint = Color.White)
-        }
-        Column(Modifier.weight(1f)) {
-            Text("Tu ${month.monthName()} está listo", style = MaterialTheme.typography.titleMedium, color = ink)
-            Text("Míralo en un minuto", style = MaterialTheme.typography.bodySmall, color = ink)
-        }
-        IconButton(onDismiss) { Icon(Icons.Default.Close, "Quitar", tint = ink) }
+        Text("Ver las historias de ${month.monthName()}", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = appColors.yours)
+        IconButton(onDismiss) { Icon(Icons.Default.Close, "Quitar") }
     }
 }
 
+/** El mes como una cuenta escrita: lo que entró, menos lo que salió, y debajo de la raya lo que queda. */
 @Composable
 private fun Balance(state: UiState, onDollars: (Boolean) -> Unit) {
     val short = state.balance < 0
     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp)) {
-        Box {
-            LiquidBalance(
-                if (short) "Te faltan" else "Te quedan", state.total(abs(state.balance)), short, state.income, state.spent,
-            )
-            if (state.rate != null) CurrencyView(state.inDollars, onDollars, Modifier.align(Alignment.TopEnd).padding(12.dp))
-        }
-        Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Figure("Gastaste", state.total(state.spent), appColors.spent, Alignment.Start, Modifier.weight(1f))
-            Figure("Ingresaste", state.total(state.income), appColors.yours, Alignment.End, Modifier.weight(1f))
-        }
-        Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            if (state.hasDollars) {
-                Detail("${state.money(state.cordobaBalance)} en córdobas y ${Money.format(state.dollarBalance, usd = true)} en dólares")
+        SumRow("Ingresaste", state.total(state.income))
+        SumRow("Gastaste", (if (state.spent > 0) "−" else "") + state.total(state.spent))
+        SumTotal(
+            if (short) "Te faltan" else "Te quedan", state.total(abs(state.balance)),
+            if (short) MaterialTheme.colorScheme.error else appColors.yours,
+        )
+        Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                if (state.hasDollars) {
+                    Detail("${state.money(state.cordobaBalance)} en córdobas y ${Money.format(state.dollarBalance, usd = true)} en dólares")
+                }
+                Detail(rateLabel(state))
             }
-            Detail(rateLabel(state))
+            if (state.rate != null) CurrencyView(state.inDollars, onDollars)
         }
     }
 }
@@ -159,21 +153,12 @@ private fun rateLabel(state: UiState): String {
     val rate = state.rate ?: return "Conéctate a internet para ver el dólar oficial"
     val date = LocalDate.parse(rate.date)
     val day = if (date == LocalDate.now()) "hoy" else date.fullLabel()
-    return (if (state.inDollars) "Convertido al dólar oficial: " else "Dólar oficial ") + "${Exchange.format(rate.value)}, $day"
+    return (if (state.inDollars) "Al dólar oficial de " else "Dólar oficial ") + "${Exchange.format(rate.value)}, $day"
 }
 
 @Composable
-private fun Figure(label: String, value: String, color: Color, align: Alignment.Horizontal, modifier: Modifier) =
-    Column(modifier, horizontalAlignment = align) {
-        Text(label, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        BigAmount(value, color = color, style = MaterialTheme.typography.titleMedium)
-    }
-
-@Composable
-fun SectionTitle(text: String) = Text(
-    text, Modifier.padding(start = 20.dp, end = 20.dp, top = 28.dp, bottom = 4.dp),
-    style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-)
+fun SectionTitle(text: String) =
+    Text(text, Modifier.padding(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLarge)
 
 /** Deslizar hacia la izquierda borra la fila. Los lectores de pantalla tienen la acción "Borrar". */
 @Composable
@@ -196,11 +181,12 @@ private fun SwipeToDelete(onDelete: () -> Unit, content: @Composable () -> Unit)
 }
 
 @Composable
-fun MovementRow(item: Movement, state: UiState, onClick: () -> Unit) {
+fun MovementRow(item: Movement, state: UiState, margin: @Composable () -> Unit = {}, onClick: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
+        margin()
         CategoryIcon(state.icons[item.categoryId] ?: "otros")
         Column(Modifier.weight(1f)) {
             Text(state.names[item.categoryId].orEmpty(), style = MaterialTheme.typography.bodyLarge)
@@ -229,13 +215,14 @@ fun MovementRow(item: Movement, state: UiState, onClick: () -> Unit) {
 }
 
 @Composable
-fun ExchangeRow(item: CurrencyExchange, onClick: () -> Unit) {
+fun ExchangeRow(item: CurrencyExchange, margin: @Composable () -> Unit = {}, onClick: () -> Unit) {
     val dollars = Money.format(item.usdCents, usd = true)
     val cordobas = Money.format(item.cordobaCents)
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
+        margin()
         CategoryIcon("cambio")
         Column(Modifier.weight(1f)) {
             Text("Cambio", style = MaterialTheme.typography.bodyLarge)
