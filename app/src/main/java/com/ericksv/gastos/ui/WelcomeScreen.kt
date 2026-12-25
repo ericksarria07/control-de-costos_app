@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,7 +58,7 @@ fun WelcomeScreen(vm: AppViewModel) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Spacer(Modifier.weight(1f))
-            Box(Modifier.size(80.dp).clip(DialogCorner).background(appColors.block)) {
+            Box(Modifier.size(96.dp).clip(RoundedCornerShape(28.dp)).background(appColors.block)) {
                 Image(painterResource(R.drawable.ic_launcher_foreground), null, Modifier.fillMaxSize())
             }
             Text(
@@ -77,7 +79,7 @@ fun WelcomeScreen(vm: AppViewModel) {
             Spacer(Modifier.height(36.dp))
             val wide = Modifier.fillMaxWidth().widthIn(max = 420.dp)
             if (choosing) {
-                MainButton(vm::recoverLatest, wide, enabled = !busy) {
+                Button(vm::recoverLatest, wide, enabled = !busy) {
                     Text(if (busy) "Un momento…" else "Recuperar mis datos", Modifier.padding(vertical = 6.dp))
                 }
                 SecondaryButton(vm::keepPhone, wide.padding(top = 10.dp), enabled = !busy) {
@@ -85,7 +87,7 @@ fun WelcomeScreen(vm: AppViewModel) {
                     Text(if (hasData) "Seguir con lo de este teléfono" else "Empezar de cero", Modifier.padding(vertical = 6.dp))
                 }
             } else {
-                MainButton(signIn, wide, enabled = !busy) {
+                Button(signIn, wide, enabled = !busy) {
                     Text(if (busy) "Conectando…" else "Continuar con Google", Modifier.padding(vertical = 6.dp))
                 }
                 SecondaryButton(vm::skipSignIn, wide.padding(top = 10.dp), enabled = !busy) {

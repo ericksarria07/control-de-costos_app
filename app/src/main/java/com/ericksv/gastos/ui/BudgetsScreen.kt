@@ -55,12 +55,12 @@ fun BudgetsScreen(state: UiState, onMove: (Long) -> Unit, onSet: (Category, Long
                 val limit = item.budgetCents
                 if (limit != null) {
                     Row(row, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        CategoryIcon(state.icons[item.id] ?: "otros")
+                        CategoryIcon(state.icons[item.id] ?: "otros", size = 36.dp)
                         BudgetBar(item.name, state.spentByCategory[item.id] ?: 0, limit, state::money, Modifier.weight(1f))
                     }
                 } else {
                     Row(row, horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                        CategoryIcon(state.icons[item.id] ?: "otros")
+                        CategoryIcon(state.icons[item.id] ?: "otros", size = 36.dp)
                         Text(item.name, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
                         Text("Poner límite", style = MaterialTheme.typography.labelLarge)
                     }

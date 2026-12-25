@@ -2,7 +2,13 @@ package com.ericksv.gastos.ui
 
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.unit.sp
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import java.time.YearMonth
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.customActions
@@ -13,6 +19,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.SwipeToDismissBox
+import com.ericksv.gastos.R
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -34,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.ericksv.gastos.data.CurrencyExchange
 import com.ericksv.gastos.data.Movement
@@ -88,7 +96,8 @@ fun HomeScreen(
             item {
                 Column(Modifier.padding(horizontal = 20.dp)) {
                     EmptyNote(
-                        "Nada anotado este mes", "Toca Anotar para agregar un gasto, un ingreso o un cambio.",
+                        "Nada anotado este mes", "Toca + para anotar un gasto, un ingreso o un cambio.",
+                        R.drawable.ilustracion_vacio_recibo,
                     )
                 }
             }
@@ -116,35 +125,45 @@ fun HomeScreen(
 /** Invitación a ver las historias del mes que terminó. */
 @Composable
 private fun StoryCard(month: YearMonth, onOpen: () -> Unit, onDismiss: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.surface
     Row(
-        Modifier.padding(horizontal = 20.dp, vertical = 8.dp).fillMaxWidth().background(appColors.panel)
-            .clickable(onClickLabel = "Ver historias", onClick = onOpen).padding(start = 14.dp, top = 4.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp).fillMaxWidth().clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.onSurface).clickable(onClickLabel = "Ver historias", onClick = onOpen)
+            .padding(start = 18.dp, top = 14.dp, bottom = 14.dp, end = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Ver las historias de ${month.monthName()}", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall, color = appColors.yours)
-        IconButton(onDismiss) { Icon(Icons.Default.Close, "Quitar") }
+        Box(Modifier.size(44.dp).background(appColors.block, CircleShape), Alignment.Center) {
+            Icon(Icons.Default.PlayArrow, null, tint = Color.White)
+        }
+        Text("Ver las historias de ${month.monthName()}", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, color = ink)
+        IconButton(onDismiss) { Icon(Icons.Default.Close, "Quitar", tint = ink) }
     }
 }
 
-/** El mes como una cuenta escrita: lo que entró, menos lo que salió, y debajo de la raya lo que queda. */
 @Composable
 private fun Balance(state: UiState, onDollars: (Boolean) -> Unit) {
     val short = state.balance < 0
     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp)) {
-        SumRow("Ingresaste", state.total(state.income))
-        SumRow("Gastaste", (if (state.spent > 0) "−" else "") + state.total(state.spent))
-        SumTotal(
-            if (short) "Te faltan" else "Te quedan", state.total(abs(state.balance)),
-            if (short) MaterialTheme.colorScheme.error else appColors.yours,
-        )
-        Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                if (state.hasDollars) {
-                    Detail("${state.money(state.cordobaBalance)} en córdobas y ${Money.format(state.dollarBalance, usd = true)} en dólares")
-                }
-                Detail(rateLabel(state))
+        Box {
+            LiquidBalance(
+                if (short) "Te faltan" else "Te quedan", state.total(abs(state.balance)), short, state.income, state.spent,
+            )
+            if (state.rate != null) CurrencyView(state.inDollars, onDollars, Modifier.align(Alignment.TopEnd).padding(12.dp))
+        }
+        // La misma cuenta, escrita: lo que entró, menos lo que salió.
+        Column(Modifier.padding(top = 14.dp)) {
+            SumRow("Ingresaste", state.total(state.income))
+            SumRow("Gastaste", (if (state.spent > 0) "−" else "") + state.total(state.spent))
+            SumTotal(
+                if (short) "Te faltan" else "Te quedan", state.total(abs(state.balance)),
+                if (short) MaterialTheme.colorScheme.error else appColors.yours,
+            )
+        }
+        Column(Modifier.padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (state.hasDollars) {
+                Detail("${state.money(state.cordobaBalance)} en córdobas y ${Money.format(state.dollarBalance, usd = true)} en dólares")
             }
-            if (state.rate != null) CurrencyView(state.inDollars, onDollars)
+            Detail(rateLabel(state))
         }
     }
 }
@@ -157,8 +176,10 @@ private fun rateLabel(state: UiState): String {
 }
 
 @Composable
-fun SectionTitle(text: String) =
-    Text(text, Modifier.padding(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 8.dp), style = MaterialTheme.typography.titleLarge)
+fun SectionTitle(text: String) = Text(
+    text, Modifier.padding(start = 20.dp, end = 20.dp, top = 32.dp, bottom = 8.dp),
+    style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp, lineHeight = 26.sp),
+)
 
 /** Deslizar hacia la izquierda borra la fila. Los lectores de pantalla tienen la acción "Borrar". */
 @Composable

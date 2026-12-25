@@ -1,8 +1,5 @@
 package com.ericksv.gastos.ui
 
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.background
 import androidx.compose.ui.Alignment
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.rememberScrollState
@@ -10,6 +7,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.Row
@@ -171,7 +169,7 @@ private fun SettingRow(title: String, icon: String? = null, onClick: () -> Unit)
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 20.dp, vertical = if (icon != null) 10.dp else 14.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) CategoryIcon(icon)
+        if (icon != null) CategoryIcon(icon, size = 36.dp)
         Text(title, style = MaterialTheme.typography.bodyLarge)
     }
 }
@@ -201,12 +199,14 @@ private fun CategoryDialog(
                 FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     CategoryIcons.all.forEach { key ->
                         val selected = key == icon
-                        Box(
-                            Modifier.size(48.dp).clip(Corner).background(if (selected) appColors.capsule else appColors.panel)
-                                .selectable(selected, role = Role.RadioButton) { chosen = key }
+                        CategoryIcon(
+                            key,
+                            Modifier.clip(CircleShape).selectable(selected, role = Role.RadioButton) { chosen = key }
                                 .semantics { contentDescription = "Icono $key" },
-                            Alignment.Center,
-                        ) { CategoryIcon(key, tint = if (selected) appColors.onCapsule else MaterialTheme.colorScheme.onSurfaceVariant) }
+                            size = 44.dp,
+                            background = if (selected) appColors.capsule else appColors.panel,
+                            tint = if (selected) appColors.onCapsule else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 }
                 // Siempre debe quedar al menos una de cada tipo.

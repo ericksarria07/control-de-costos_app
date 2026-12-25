@@ -1,6 +1,7 @@
 package com.ericksv.gastos.ui
 
 import java.time.LocalDate
+import com.ericksv.gastos.R
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material3.Icon
@@ -53,7 +55,7 @@ fun SummaryScreen(state: UiState, onMove: (Long) -> Unit, onPick: (YearMonth) ->
         item { MonthSwitcher(state.month, onMove, Modifier.padding(start = 20.dp, end = 8.dp)) }
         item {
             Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 4.dp)) {
-                Text("Gastaste", style = MaterialTheme.typography.titleMedium)
+                Text("Gastaste", style = MaterialTheme.typography.bodyLarge)
                 BigAmount(state.money(state.spent), Modifier.fillMaxWidth())
                 comparison(state, state.spent, state.previousSpent, whole = true)?.let { (text, color) ->
                     Text(text, style = MaterialTheme.typography.bodyMedium, color = color)
@@ -70,7 +72,7 @@ fun SummaryScreen(state: UiState, onMove: (Long) -> Unit, onPick: (YearMonth) ->
         if (rows.isEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 20.dp)) {
-                    EmptyNote("Sin gastos este mes", "Cuando anotes uno, saldrá aquí por día y por categoría.")
+                    EmptyNote("Sin gastos este mes", "Cuando anotes uno, saldrá aquí por día y por categoría.", R.drawable.ilustracion_vacio_barras)
                 }
             }
         } else {
@@ -109,15 +111,15 @@ private fun CategoryRow(
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            CategoryIcon(state.icons[id] ?: "otros")
+            CategoryIcon(state.icons[id] ?: "otros", size = 36.dp)
             Text(state.names[id].orEmpty(), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
             Text(state.money(cents), style = MaterialTheme.typography.titleMedium)
             Icon(Icons.Default.KeyboardArrowDown, null, Modifier.graphicsLayer { rotationZ = turn })
         }
         // Solo la categoría con más gasto va en negro.
         Box(
-            Modifier.fillMaxWidth((cents.toFloat() / max).coerceAtLeast(0.02f)).height(8.dp)
-                .background(if (first) appColors.spent else appColors.muted),
+            Modifier.fillMaxWidth((cents.toFloat() / max).coerceAtLeast(0.02f)).height(20.dp)
+                .background(if (first) appColors.spent else appColors.muted, RoundedCornerShape(6.dp)),
         )
         val share = (cents * 100.0 / state.spent).roundToInt()
         Detail(if (share == 0) "Menos del 1 % del total" else "$share % del total")
