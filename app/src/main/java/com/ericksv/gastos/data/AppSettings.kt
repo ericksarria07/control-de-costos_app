@@ -23,6 +23,8 @@ data class Preferences(
     val budgetNotice: Boolean = false,
     /** Avisos de límites ya dados (ver BudgetNotices). */
     val budgetSeen: Set<String> = emptySet(),
+    /** Ver los totales de Inicio y Ahorro en dólares. Solo cambia cómo se muestran. */
+    val inDollars: Boolean = false,
 )
 
 class AppSettings(context: Context) {
@@ -38,6 +40,7 @@ class AppSettings(context: Context) {
             fixedNotice = prefs.getBoolean(FIXED, false),
             budgetNotice = prefs.getBoolean(BUDGET, false),
             budgetSeen = prefs.getStringSet(BUDGET_SEEN, null).orEmpty().toSet(),
+            inDollars = prefs.getBoolean(DOLLARS, false),
         ),
     )
     val state = _state.asStateFlow()
@@ -56,6 +59,7 @@ class AppSettings(context: Context) {
             putBoolean(FIXED, next.fixedNotice)
             putBoolean(BUDGET, next.budgetNotice)
             putStringSet(BUDGET_SEEN, next.budgetSeen)
+            putBoolean(DOLLARS, next.inDollars)
         }
         _state.value = next
     }
@@ -71,5 +75,6 @@ class AppSettings(context: Context) {
         const val FIXED = "aviso_fijos"
         const val BUDGET = "aviso_limites"
         const val BUDGET_SEEN = "limites_avisados"
+        const val DOLLARS = "ver_en_dolares"
     }
 }

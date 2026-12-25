@@ -35,6 +35,10 @@ object Exchange {
         BigDecimal.valueOf(cordobaCents).divide(BigDecimal.valueOf(rate, DECIMALS), 0, RoundingMode.HALF_UP)
             .takeIf { it >= BigDecimal.ONE && it <= BigDecimal.valueOf(Money.MAX_CENTS) }?.toLong()
 
+    /** Cuánto es un total en dólares, solo para mostrarlo: admite cero, negativos y cualquier tamaño. */
+    fun inDollars(cordobaCents: Long, rate: Long): Long =
+        BigDecimal.valueOf(cordobaCents).divide(BigDecimal.valueOf(rate, DECIMALS), 0, RoundingMode.HALF_UP).toLong()
+
     /** Tasa a la que salió un cambio, o null si los montos no son válidos. */
     fun effectiveRate(usdCents: Long, cordobaCents: Long): Long? {
         if (usdCents !in 1..Money.MAX_CENTS || cordobaCents !in 1..Money.MAX_CENTS) return null

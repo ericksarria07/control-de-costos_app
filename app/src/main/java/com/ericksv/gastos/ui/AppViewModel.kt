@@ -83,6 +83,8 @@ data class UiState(
     val previous: List<CategoryMonth> = emptyList(),
     val comparedUntil: Int = 31,
     val streak: Streak = Streak(),
+    /** La persona eligió ver los totales en dólares. */
+    val wantsDollars: Boolean = false,
     val loaded: Boolean = false,
 ) {
     val income = movements.filter { it.isIncome }.sumOf { it.amountCents }
@@ -113,6 +115,16 @@ data class UiState(
         .groupBy { it.categoryId }.mapValues { (_, items) -> items.sumOf { it.amountCents } }
 
     fun money(cents: Long) = Money.format(cents)
+
+    /** Sin una tasa guardada no hay con qué convertir: se ven en córdobas. */
+    val inDollars = wantsDollars && rate != null
+
+    /** Un total en la moneda elegida, al dólar oficial de hoy. */
+    fun total(cents: Long): String = if (wantsDollars && rate != null) Money.format(Exchange.inDollars(cents, rate.value), usd = true) else money(cents)
+
+    /** Todo el ahorro en la moneda elegida. Lo guardado en dólares se suma tal cual, sin convertirlo de ida y vuelta. */
+    val savingsShown: String? = if (wantsDollars && rate != null) Money.format(savingsTotal.dollars + Exchange.inDollars(savingsTotal.cordobas, rate.value), usd = true)
+    else savingsInCordobas?.let(::money)
 }
 
 /** Un movimiento o un cambio, con su texto ya preparado para buscar. */
@@ -154,8 +166,10 @@ class AppViewModel(
 
     private val streak = combine(repo.notedDays, today) { days, day -> Streak.of(days, day) }
 
-    val state = combine(monthState, repo.categories, repo.recurring, rate, streak) { data, cats, rec, rate, streak ->
-        data.copy(categories = cats, recurring = rec, rate = rate, streak = streak, loaded = true)
+    private val money = combine(rate, settings.state.map { it.inDollars }.distinctUntilChanged()) { rate, dollars -> rate to dollars }
+
+    val state = combine(monthState, repo.categories, repo.recurring, money, streak) { data, cats, rec, (rate, dollars), streak ->
+        data.copy(categories = cats, recurring = rec, rate = rate, wantsDollars = dollars, streak = streak, loaded = true)
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), UiState())
 
     /** Historias del mes que acaba de terminar, mientras toque ofrecerlas en Inicio. */
@@ -235,6 +249,7 @@ class AppViewModel(
     val pendingRestore = MutableStateFlow<Backup?>(null)
 
     val preferences = settings.state
+    fun showDollars(on: Boolean) = setPreferences { it.copy(inDollars = on) }
     fun setPreferences(change: (Preferences) -> Preferences) = settings.update(change)
 
     /** Última copia de Android, y si ninguna de las dos automáticas se ha hecho en mucho tiempo. */

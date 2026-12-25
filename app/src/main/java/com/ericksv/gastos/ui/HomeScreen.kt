@@ -53,7 +53,7 @@ fun HomeScreen(
     state: UiState, onMove: (Long) -> Unit, onOpen: (Long) -> Unit, onOpenExchange: (Long) -> Unit,
     storyMonth: YearMonth?, onStory: () -> Unit, onDismissStory: () -> Unit,
     copyDue: Boolean, onDeleteMovement: (Movement) -> Unit, onDeleteExchange: (CurrencyExchange) -> Unit,
-    onSearch: () -> Unit, onSettings: () -> Unit, onLimits: () -> Unit, onNothing: () -> Unit,
+    onSearch: () -> Unit, onSettings: () -> Unit, onLimits: () -> Unit, onNothing: () -> Unit, onDollars: (Boolean) -> Unit,
 ) {
     if (!state.loaded) return
     val budgets = state.categories.filter { !it.archived && it.budgetCents != null }
@@ -68,7 +68,7 @@ fun HomeScreen(
             }
         }
         if (storyMonth != null) item(key = "historia") { StoryCard(storyMonth, onStory, onDismissStory) }
-        item { Balance(state) }
+        item { Balance(state, onDollars) }
         if (state.month == YearMonth.now()) item(key = "racha") { StreakRow(state.streak, onNothing) }
         if (copyDue) {
             item {
@@ -133,15 +133,18 @@ private fun StoryCard(month: YearMonth, onOpen: () -> Unit, onDismiss: () -> Uni
 }
 
 @Composable
-private fun Balance(state: UiState) {
+private fun Balance(state: UiState, onDollars: (Boolean) -> Unit) {
     val short = state.balance < 0
     Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp)) {
-        LiquidBalance(
-            if (short) "Te faltan" else "Te quedan", state.money(abs(state.balance)), short, state.income, state.spent,
-        )
+        Box {
+            LiquidBalance(
+                if (short) "Te faltan" else "Te quedan", state.total(abs(state.balance)), short, state.income, state.spent,
+            )
+            if (state.rate != null) CurrencyView(state.inDollars, onDollars, Modifier.align(Alignment.TopEnd).padding(12.dp))
+        }
         Row(Modifier.padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Figure("Gastaste", state.money(state.spent), appColors.spent, Alignment.Start, Modifier.weight(1f))
-            Figure("Ingresaste", state.money(state.income), appColors.yours, Alignment.End, Modifier.weight(1f))
+            Figure("Gastaste", state.total(state.spent), appColors.spent, Alignment.Start, Modifier.weight(1f))
+            Figure("Ingresaste", state.total(state.income), appColors.yours, Alignment.End, Modifier.weight(1f))
         }
         Column(Modifier.padding(top = 20.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             if (state.hasDollars) {
@@ -156,7 +159,7 @@ private fun rateLabel(state: UiState): String {
     val rate = state.rate ?: return "Conéctate a internet para ver el dólar oficial"
     val date = LocalDate.parse(rate.date)
     val day = if (date == LocalDate.now()) "hoy" else date.fullLabel()
-    return "Dólar oficial ${Exchange.format(rate.value)}, $day"
+    return (if (state.inDollars) "Convertido al dólar oficial: " else "Dólar oficial ") + "${Exchange.format(rate.value)}, $day"
 }
 
 @Composable

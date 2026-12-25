@@ -36,6 +36,8 @@ import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Constraints
@@ -46,8 +48,11 @@ import com.kyant.backdrop.drawBackdrop
 import com.kyant.backdrop.effects.lens
 import kotlin.math.roundToInt
 
-/** Opción de un selector. El icono, o el símbolo de la moneda, solo se ve mientras está elegida. */
-data class Option(val label: String, val icon: ImageVector? = null, val symbol: String? = null)
+/**
+ * Opción de un selector. El icono, o el símbolo de la moneda, solo se ve mientras está elegida.
+ * [spoken] es lo que leen los lectores de pantalla cuando el nombre es una abreviatura.
+ */
+data class Option(val label: String, val icon: ImageVector? = null, val symbol: String? = null, val spoken: String? = null)
 
 private val ChoiceHeight = 48.dp
 private val CapsuleMargin = 4.dp
@@ -110,7 +115,7 @@ fun Choice(
                 val interaction = remember { MutableInteractionSource() }
                 val scale by pressScale(interaction, pressed = 0.94f)
                 Box(
-                    Modifier.selectable(index == selected, interaction, indication = null, role = Role.RadioButton) {
+                    Modifier.semantics { option.spoken?.let { contentDescription = it } }.selectable(index == selected, interaction, indication = null, role = Role.RadioButton) {
                         if (index != selected) {
                             haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
                             onSelect(index)
