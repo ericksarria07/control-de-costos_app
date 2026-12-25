@@ -1,5 +1,8 @@
 package com.ericksv.gastos.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.res.painterResource
 import androidx.compose.foundation.Image
@@ -242,6 +245,13 @@ fun SecondaryButton(
     border = BorderStroke(1.dp, if (enabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant),
     content = content,
 )
+
+private val views = listOf(Option("C$", spoken = "Ver en córdobas"), Option("US$", spoken = "Ver en dólares"))
+
+/** Cambia la moneda en que se ven los totales. El fondo sólido lo mantiene legible sobre el agua y sobre el azul. */
+@Composable
+fun CurrencyView(inDollars: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier = Modifier) =
+    Choice(views, if (inDollars) 1 else 0, modifier.width(124.dp).background(MaterialTheme.colorScheme.surface, CircleShape)) { onChange(it == 1) }
 
 private val currencies = listOf(Option("Córdobas", symbol = "C$"), Option("Dólares", symbol = "US$"))
 

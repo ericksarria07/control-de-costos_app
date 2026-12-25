@@ -444,4 +444,11 @@ class DomainTest {
         assertEquals(setOf(1L), BudgetNotices.fresh(second, "2027-01", near))
         assertEquals(1, BudgetNotices.remember(second, "2027-01", near).size)
     }
+
+    @Test fun `los totales se ven en dolares sin topes ni errores con cero`() {
+        assertEquals(10000L, Exchange.inDollars(366243, 366243))
+        assertEquals(-2730L, Exchange.inDollars(-100000, 366243))
+        assertEquals(0L, Exchange.inDollars(0, 366243))
+        assertEquals(10 * Money.MAX_CENTS, Exchange.inDollars(10 * Money.MAX_CENTS, 10000))
+    }
 }

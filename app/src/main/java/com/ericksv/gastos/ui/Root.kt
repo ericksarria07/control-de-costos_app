@@ -147,7 +147,7 @@ fun GastosRoot(vm: AppViewModel, openAdd: MutableStateFlow<Boolean>) {
                                 onStory = vm::openStory, onDismissStory = vm::dismissStory,
                                 copyDue = copy.due, onDeleteMovement = vm::deleteWithUndo, onDeleteExchange = vm::deleteWithUndo,
                                 onSearch = { go("buscar") }, onSettings = { go("ajustes") }, onLimits = { go("limites") },
-                                onNothing = vm::noteNothing,
+                                onNothing = vm::noteNothing, onDollars = vm::showDollars,
                             )
                         }
                         composable("resumen") { SummaryScreen(state, vm::moveMonth, vm::showMonth, onOpen = { go("movimiento/$it") }) }

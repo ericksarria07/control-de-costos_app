@@ -71,7 +71,7 @@ fun SavingsScreen(state: UiState, vm: AppViewModel) {
     // -1: cerrado, 0: nuevo ahorro, -2: nuevo retiro, otro: id que se edita
     var editing by rememberSaveable { mutableStateOf(-1L) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = LocalBarSpace.current)) {
-        item { TotalCard(state) }
+        item { TotalCard(state, vm::showDollars) }
         item { MonthSwitcher(state.month, vm::moveMonth, Modifier.padding(start = 20.dp, end = 8.dp, top = 12.dp)) }
         item {
             Column(Modifier.padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -131,7 +131,7 @@ fun SavingsScreen(state: UiState, vm: AppViewModel) {
 
 /** Todo lo ahorrado, sin importar el mes que se esté viendo. */
 @Composable
-private fun TotalCard(state: UiState) {
+private fun TotalCard(state: UiState, onDollars: (Boolean) -> Unit) {
     val total = state.savingsTotal
     val inCordobas = state.savingsInCordobas
     Column(
@@ -139,9 +139,12 @@ private fun TotalCard(state: UiState) {
             .background(appColors.block, MaterialTheme.shapes.medium).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Text("Total ahorrado", color = Color.White, style = MaterialTheme.typography.bodyMedium)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Total ahorrado", Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.bodyMedium)
+            if (state.rate != null) CurrencyView(state.inDollars, onDollars)
+        }
         BigAmount(
-            if (inCordobas != null) state.money(inCordobas) else "${state.money(total.cordobas)} y ${Money.format(total.dollars, true)}",
+            state.savingsShown ?: "${state.money(total.cordobas)} y ${Money.format(total.dollars, true)}",
             Modifier.fillMaxWidth(), color = Color.White,
         )
         val detail = when {
@@ -183,7 +186,7 @@ private fun SavingsRing(state: UiState) {
         Column(Modifier.padding(44.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(if (state.balance < 0) "Te faltan" else "Te quedan", style = MaterialTheme.typography.bodyMedium)
             BigAmount(
-                state.money(abs(state.balance)), style = MaterialTheme.typography.headlineMedium,
+                state.total(abs(state.balance)), style = MaterialTheme.typography.headlineMedium,
                 color = if (state.balance < 0) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
             )
             val detail = when {
@@ -204,10 +207,10 @@ private fun Breakdown(state: UiState) {
     val pending = SavingsShare.of(state.income, state.spent, state.saved).pendingCents
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         LegendRow(
-            appColors.yours, if (state.saved < 0) "Retiraste de tu ahorro" else "Ya guardaste", state.money(abs(state.saved)),
+            appColors.yours, if (state.saved < 0) "Retiraste de tu ahorro" else "Ya guardaste", state.total(abs(state.saved)),
         )
-        LegendRow(appColors.soft, "Te sobra sin guardar", state.money(pending))
-        LegendRow(appColors.spent, "Gastaste", state.money(state.spent))
+        LegendRow(appColors.soft, "Te sobra sin guardar", state.total(pending))
+        LegendRow(appColors.spent, "Gastaste", state.total(state.spent))
         if (state.saved > state.balance.coerceAtLeast(0)) {
             Text(
                 "Guardaste más de lo que te sobró este mes.", style = MaterialTheme.typography.bodySmall,
